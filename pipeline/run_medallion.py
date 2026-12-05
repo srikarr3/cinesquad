@@ -806,6 +806,56 @@ def run_pipeline(mode: str) -> None:
         ],
     }
 
+    # Crowd benchmark (IMDb vs Letterboxd alignment per user and squad)
+    movie_lb_map = {m["movie_key"]: float(m.get("letterboxd_rating") or m["global_rating"]) for m in movies}
+    per_user_align = []
+    for u in user_stats:
+        um = [w for w in watches if w["user_id"] == u["user_id"] and w["rating"] is not None]
+        if not um:
+            continue
+        avg_u = round(sum(float(w["rating"]) for w in um) / len(um), 2)
+        avg_i = round(sum(float(w["global_rating"]) for w in um) / len(um), 2)
+        avg_l = round(sum(movie_lb_map.get(w["movie_key"], float(w["global_rating"])) for w in um) / len(um), 2)
+        i_diff = sum(abs(float(w["rating"]) - float(w["global_rating"])) for w in um) / len(um)
+        l_diff = sum(abs(float(w["rating"]) - movie_lb_map.get(w["movie_key"], float(w["global_rating"]))) for w in um) / len(um)
+        i_pct = round(max(25.0, min(99.0, (1.0 - i_diff / 2.2) * 100.0)), 1)
+        l_pct = round(max(25.0, min(99.0, (1.0 - l_diff / 2.2) * 100.0)), 1)
+        leans = "Letterboxd" if l_pct - i_pct >= 1.5 else ("IMDb" if i_pct - l_pct >= 1.5 else "Balanced")
+        per_user_align.append({
+            "user_id": u["user_id"],
+            "display_name": u["display_name"],
+            "avatar": u["avatar"],
+            "matched_count": len(um),
+            "avg_user": avg_u,
+            "avg_imdb": avg_i,
+            "avg_letterboxd": avg_l,
+            "imdb_match_pct": i_pct,
+            "letterboxd_match_pct": l_pct,
+            "leans_toward": leans,
+        })
+
+    rated_watches = [w for w in watches if w["rating"] is not None]
+    crowd_benchmark = None
+    if rated_watches:
+        avg_sq = round(sum(float(w["rating"]) for w in rated_watches) / len(rated_watches), 2)
+        avg_i = round(sum(float(w["global_rating"]) for w in rated_watches) / len(rated_watches), 2)
+        avg_l = round(sum(movie_lb_map.get(w["movie_key"], float(w["global_rating"])) for w in rated_watches) / len(rated_watches), 2)
+        i_diff = sum(abs(float(w["rating"]) - float(w["global_rating"])) for w in rated_watches) / len(rated_watches)
+        l_diff = sum(abs(float(w["rating"]) - movie_lb_map.get(w["movie_key"], float(w["global_rating"]))) for w in rated_watches) / len(rated_watches)
+        i_pct = round(max(25.0, min(99.0, (1.0 - i_diff / 2.2) * 100.0)), 1)
+        l_pct = round(max(25.0, min(99.0, (1.0 - l_diff / 2.2) * 100.0)), 1)
+        crowd_benchmark = {
+            "matched_count": len(rated_watches),
+            "total_rated": len(rated_watches),
+            "avg_squad_rating": avg_sq,
+            "avg_imdb_rating": avg_i,
+            "avg_letterboxd_rating": avg_l,
+            "imdb_match_pct": i_pct,
+            "letterboxd_match_pct": l_pct,
+            "leans_toward": "Letterboxd" if l_pct - i_pct >= 1.5 else ("IMDb" if i_pct - l_pct >= 1.5 else "Balanced"),
+            "per_user": per_user_align,
+        }
+
     payload = {
         "meta": {
             "mode": mode,
@@ -821,6 +871,7 @@ def run_pipeline(mode: str) -> None:
         "recent_watches": watches[:60],
         "all_watches": watches,
         "movies": movies,
+        "crowd_benchmark": crowd_benchmark,
         "games": {
             "guess_rating": guess_rating_rounds[:24],
             "review_roast": review_roast_rounds[:24],

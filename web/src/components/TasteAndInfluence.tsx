@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Calendar, GitBranch, HeartHandshake, Upload } from 'lucide-react'
+import { BarChart3, Calendar, GitBranch, HeartHandshake, Upload } from 'lucide-react'
 import type { SquadLakehouse, UserStat } from '../types'
 
 interface Props {
@@ -337,6 +337,59 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
           )}
         </div>
       </div>
+
+      {/* IMDb vs. Letterboxd Crowd Benchmark (shown across Solo, Compare vs Critics, and Multi-Friend Squads) */}
+      {data.crowd_benchmark && data.crowd_benchmark.matched_count > 0 && (
+        <div className="card card-ink-border section">
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+            <h2 className="card-title" style={{ margin: 0 }}>
+              <BarChart3 size={18} color="var(--accent)" /> IMDb vs. Letterboxd Benchmark
+            </h2>
+            <span className="badge badge-accent">
+              {data.crowd_benchmark.leans_toward === 'Balanced'
+                ? 'Balanced Taste'
+                : `Team ${data.crowd_benchmark.leans_toward}`}
+            </span>
+          </div>
+          <p className="card-sub">
+            Squad avg <strong>{data.crowd_benchmark.avg_squad_rating}★</strong> vs. IMDb{' '}
+            <strong>{data.crowd_benchmark.avg_imdb_rating}★</strong> ({data.crowd_benchmark.imdb_match_pct}% match) and Letterboxd{' '}
+            <strong>{data.crowd_benchmark.avg_letterboxd_rating}★</strong> ({data.crowd_benchmark.letterboxd_match_pct}% match) across{' '}
+            {data.crowd_benchmark.matched_count} catalog-matched ratings.
+          </p>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Avg</th>
+                  <th>IMDb Match</th>
+                  <th>Letterboxd Match</th>
+                  <th>Leans Toward</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.crowd_benchmark.per_user.map((row) => (
+                  <tr key={row.user_id}>
+                    <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      {row.avatar} {row.display_name}
+                    </td>
+                    <td className="star-text">{row.avg_user}★</td>
+                    <td className="mono">{row.matched_count > 0 ? `${row.imdb_match_pct}%` : '—'}</td>
+                    <td className="mono">{row.matched_count > 0 ? `${row.letterboxd_match_pct}%` : '—'}</td>
+                    <td>
+                      <span className={`badge ${row.leans_toward === 'Balanced' ? '' : 'badge-accent'}`}>
+                        {row.leans_toward}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Monthly Watch Rhythm */}
       <div className="card card-ink-border section">

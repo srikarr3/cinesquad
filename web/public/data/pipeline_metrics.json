@@ -1,6 +1,6 @@
 {
   "mode": "demo",
-  "generated_at": "2026-12-05T17:40:32.213112Z",
+  "generated_at": "2026-12-05T17:49:44.299117Z",
   "squad_size": 4,
   "total_watches": 152,
   "total_watchlist_items": 47,
@@ -12,7 +12,7 @@
       "table": "influence_graph",
       "path": "data/gold/influence_graph.parquet",
       "rows": 12,
-      "size_kb": 1.28
+      "size_kb": 1.29
     },
     {
       "layer": "Gold",
@@ -26,7 +26,7 @@
       "table": "spicy_disagreements",
       "path": "data/gold/spicy_disagreements.parquet",
       "rows": 12,
-      "size_kb": 2.51
+      "size_kb": 2.54
     },
     {
       "layer": "Gold",
@@ -54,7 +54,7 @@
       "table": "fact_watches",
       "path": "data/silver/fact_watches.parquet",
       "rows": 152,
-      "size_kb": 21.15
+      "size_kb": 21.16
     },
     {
       "layer": "Silver",

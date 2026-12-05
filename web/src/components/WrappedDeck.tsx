@@ -23,9 +23,12 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
   const effectiveScope = data.user_stats.length === 1 ? data.user_stats[0].user_id : scope
 
   const slides: WrappedSlide[] = useMemo(() => {
+    const crowd = data.crowd_benchmark
+
     if (effectiveScope === 'squad') {
       const totalMinutes = data.user_stats.reduce((s, u) => s + u.total_minutes, 0)
       const totalHours = Math.round(totalMinutes / 60)
+      const allCountries = new Set(data.all_watches.map((w) => w.country)).size
       const topTwin = data.taste_similarity[0]
       const spicy = data.spicy_disagreements[0]
       const influenceTop = data.influence_graph[0]
@@ -33,14 +36,30 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
       const harshLeader = [...data.user_stats].sort((a, b) => a.harshness_index - b.harshness_index)[0]
       const hypeLeader = [...data.user_stats].sort((a, b) => b.harshness_index - a.harshness_index)[0]
 
-      return [
+      const squadSlides: WrappedSlide[] = [
         {
           eyebrow: `${data.meta.squad_name} · Wrapped`,
           headline: 'Your squad lived inside the theater.',
           statBig: `${totalHours} hrs`,
-          subtext: `${data.all_watches.length} logged watches across ${data.movies.length} films—${(totalHours / 24).toFixed(1)} straight days of cinema.`,
+          subtext: `${data.all_watches.length} logged watches across ${data.movies.length} titles and ${allCountries} countries—${(totalHours / 24).toFixed(1)} straight days of cinema.`,
           footer: `${data.user_stats.length} friends`,
           variant: 'ink',
+        },
+        {
+          eyebrow: 'IMDb vs. Letterboxd Allegiance',
+          headline: crowd
+            ? crowd.leans_toward === 'Balanced'
+              ? 'Your squad splits the vote between IMDb and Letterboxd.'
+              : `Your squad leans Team ${crowd.leans_toward}.`
+            : 'Global Crowd Benchmark',
+          statBig: crowd
+            ? `${crowd.letterboxd_match_pct}% LB · ${crowd.imdb_match_pct}% IMDb`
+            : '—',
+          subtext: crowd
+            ? `Squad avg ${crowd.avg_squad_rating}★ vs. IMDb ${crowd.avg_imdb_rating}★ and Letterboxd ${crowd.avg_letterboxd_rating}★ across ${crowd.matched_count} matched logs.`
+            : 'Load catalog titles to compare against IMDb and Letterboxd.',
+          footer: 'Dual Crowd Calibration',
+          variant: 'cream',
         },
         {
           eyebrow: 'Group Trendsetter',
@@ -52,7 +71,7 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
             ? `${findName(influenceTop.follower_id)} followed ${findName(influenceTop.influencer_id)}’s picks within ~${influenceTop.avg_lag_days} days (${influenceTop.sample_titles}).`
             : 'Watch more shared films to reveal trendsetter links.',
           footer: 'Excludes bulk backlog days',
-          variant: 'cream',
+          variant: 'orange',
         },
         {
           eyebrow: 'Strictest vs. Most Generous',
@@ -60,7 +79,7 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
           statBig: `${harshLeader?.harshness_index ?? 0}★ / +${hypeLeader?.harshness_index ?? 0}★`,
           subtext: `${harshLeader?.display_name} (${harshLeader?.archetype}) keeps the bar high while ${hypeLeader?.display_name} (${hypeLeader?.archetype}) hands out five stars.`,
           footer: 'Squad rating spread',
-          variant: 'orange',
+          variant: 'ink',
         },
         {
           eyebrow: 'Biggest Squad Argument',
@@ -70,7 +89,7 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
             ? `${findName(spicy.takes[0]?.user_id)} gave it ${spicy.takes[0]?.rating}★ while ${findName(spicy.takes[spicy.takes.length - 1]?.user_id)} gave it ${spicy.takes[spicy.takes.length - 1]?.rating}★.`
             : 'No major disagreements yet.',
           footer: 'Hall of Fame Split',
-          variant: 'ink',
+          variant: 'cream',
         },
         {
           eyebrow: 'Cinema Soulmates',
@@ -82,9 +101,10 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
             ? `Across ${topTwin.shared_count} shared films, they agreed most on “${topTwin.biggest_love_title}”.`
             : 'Drop 2+ exports to compare.',
           footer: 'CineSquad Match',
-          variant: 'cream',
+          variant: 'orange',
         },
       ]
+      return squadSlides
     }
 
     const user = data.user_stats.find((u) => u.user_id === effectiveScope) ?? data.user_stats[0]
@@ -96,22 +116,74 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
         ? `${hotTake.review_text.slice(0, 140).trimEnd()}…`
         : hotTake?.review_text
 
+    // Compute top 3 genres, peak month, top international country, and 5-star %
+    const genreCounts = new Map<string, number>()
+    const monthCounts = new Map<string, number>()
+    const intlCountries = new Map<string, number>()
+    userWatches.forEach((w) => {
+      genreCounts.set(w.primary_genre, (genreCounts.get(w.primary_genre) ?? 0) + 1)
+      monthCounts.set(w.watch_month, (monthCounts.get(w.watch_month) ?? 0) + 1)
+      if (w.country !== 'USA' && w.country !== 'UK' && w.country !== 'International') {
+        intlCountries.set(w.country, (intlCountries.get(w.country) ?? 0) + 1)
+      }
+    })
+    const topGenres = [...genreCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([g, c]) => `${g} (${c})`)
+      .join(' · ')
+    const peakMonth = [...monthCounts.entries()].sort((a, b) => b[1] - a[1])[0]
+    const topIntl = [...intlCountries.entries()].sort((a, b) => b[1] - a[1])[0]
+    const fiveStarPct = user.total_watches ? Math.round((user.five_star_count / user.total_watches) * 100) : 0
+
+    const userAlign = crowd?.per_user.find((p) => p.user_id === user.user_id)
+    const imdbPct = userAlign?.imdb_match_pct ?? data.solo_imdb?.agreement_pct ?? 0
+    const lbPct = userAlign?.letterboxd_match_pct ?? data.solo_imdb?.letterboxd_agreement_pct ?? 0
+    const leans = userAlign?.leans_toward ?? (lbPct - imdbPct >= 1.5 ? 'Letterboxd' : imdbPct - lbPct >= 1.5 ? 'IMDb' : 'Balanced')
+
     const personalSlides: WrappedSlide[] = [
       {
         eyebrow: `${user.avatar} ${user.display_name} · Wrapped`,
         headline: `You are “${user.archetype}”.`,
         statBig: `${user.total_watches} films`,
-        subtext: `${Math.round(user.total_minutes / 60)} hours across ${user.countries_count} countries, with ${user.five_star_count} five-star picks.`,
+        subtext: `${Math.round(user.total_minutes / 60)} hours logged across ${user.countries_count} countries${topIntl ? ` (led internationally by ${topIntl[0]})` : ''}.`,
         footer: `${user.favorite_decade} · ${user.favorite_genre}`,
         variant: 'ink',
       },
       {
-        eyebrow: 'Favorite Director',
-        headline: `You rate ${user.secret_darling_director} above everyone else.`,
-        statBig: `+${user.darling_gap}★`,
-        subtext: `Sweet spot runtime: ${user.runtime_sweet_spot}.`,
-        footer: favMovie ? `Top film: ${favMovie.title} (${favMovie.rating}★)` : 'Personal Highlights',
+        eyebrow: 'Genre & Peak Binge DNA',
+        headline: peakMonth ? `Peak month: ${peakMonth[0]} (${peakMonth[1]} films).` : `Top Genre: ${user.favorite_genre}.`,
+        statBig: topGenres ? topGenres.split(' · ')[0] : user.favorite_genre,
+        subtext: `Your top 3 genres: ${topGenres || user.favorite_genre}.`,
+        footer: `Runtime sweet spot: ${user.runtime_sweet_spot}`,
         variant: 'cream',
+      },
+      {
+        eyebrow: 'Team Letterboxd vs. Team IMDb',
+        headline:
+          userAlign && userAlign.matched_count > 0
+            ? leans === 'Balanced'
+              ? 'You walk the line between IMDb and Letterboxd.'
+              : `Your taste leans Team ${leans}.`
+            : 'Personal Rating Baseline',
+        statBig:
+          userAlign && userAlign.matched_count > 0
+            ? `${lbPct}% LB · ${imdbPct}% IMDb`
+            : `${user.avg_rating}★ avg`,
+        subtext:
+          userAlign && userAlign.matched_count > 0
+            ? `Your avg ${userAlign.avg_user}★ vs. IMDb ${userAlign.avg_imdb}★ and Letterboxd ${userAlign.avg_letterboxd}★ across ${userAlign.matched_count} matched titles.`
+            : `Average rating ${user.avg_rating}★ across ${user.total_watches} logged watches.`,
+        footer: 'Dual Crowd Alignment',
+        variant: 'orange',
+      },
+      {
+        eyebrow: 'Favorite Director',
+        headline: `You rate ${user.secret_darling_director} above the crowd.`,
+        statBig: `+${user.darling_gap}★`,
+        subtext: favMovie ? `Top rated highlight: ${favMovie.title} (${favMovie.rating ?? '—'}★).` : `Loyal director bias detected.`,
+        footer: `Avg rating: ${user.avg_rating}★`,
+        variant: 'ink',
       },
       {
         eyebrow: 'Spiciest Hot Take',
@@ -119,26 +191,20 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
         statBig: hotTake ? `${hotTake.rating ?? '—'}★ vs ${hotTake.global_rating}★` : `${user.avg_rating}★`,
         subtext: hotTakeClip
           ? `“${hotTakeClip}”`
-          : `Average rating: ${user.avg_rating}★ · Rewatch rate: ${user.rewatch_pct}%.`,
+          : `Average rating: ${user.avg_rating}★ across ${user.unique_films} unique films.`,
+        footer: 'Divergence from global score',
+        variant: 'cream',
+      },
+      {
+        eyebrow: 'Comfort & Masterpieces',
+        headline: `${user.five_star_count} five-star picks (${fiveStarPct}% of logs).`,
+        statBig: `${user.rewatch_pct}% rewatch`,
+        subtext: `You logged ${user.rewatch_count} rewatches and wrote ${user.review_count} reviews.`,
         footer: 'Export this poster to share',
         variant: 'orange',
       },
     ]
-    if (data.solo_imdb) {
-      return [
-        ...personalSlides,
-        {
-          eyebrow: 'You vs. IMDb Crowd',
-          headline: `${data.solo_imdb.agreement_pct}% match with global IMDb taste.`,
-          statBig: `${data.solo_imdb.avg_user_rating}★ vs ${data.solo_imdb.avg_imdb_rating}★`,
-          subtext: data.solo_imdb.splits[0]
-            ? `Biggest hot take: “${data.solo_imdb.splits[0].title}” — you gave ${data.solo_imdb.splits[0].user_rating}★ vs IMDb’s ${data.solo_imdb.splits[0].global_rating}★.`
-            : 'Add a friend’s ZIP anytime to compare side-by-side.',
-          footer: 'Export this poster to share',
-          variant: 'ink' as const,
-        },
-      ]
-    }
+
     return personalSlides
   }, [data, effectiveScope])
 
@@ -182,7 +248,7 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
     wrapCanvasText(ctx, current.headline, 96, 250, 880, 70)
 
     ctx.fillStyle = accentHex
-    ctx.font = 'bold 124px Inter, sans-serif'
+    ctx.font = 'bold 108px Inter, sans-serif'
     ctx.fillText(current.statBig, 96, 560)
 
     ctx.fillStyle = mutedHex
@@ -276,10 +342,11 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
           <div>
             <div
               style={{
-                fontSize: 'clamp(2.5rem, 5vw, 3.7rem)',
+                fontSize: 'clamp(2.1rem, 4.4vw, 3.25rem)',
                 fontWeight: 900,
                 color: current.variant === 'ink' ? '#D9541E' : '#111111',
                 letterSpacing: '-0.03em',
+                lineHeight: 1.08,
               }}
             >
               {current.statBig}

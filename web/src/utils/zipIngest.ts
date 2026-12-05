@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import type {
+  CrowdBenchmarkSummary,
   InfluenceEdge,
   MovieDim,
   MovieNightPick,
@@ -8,6 +9,7 @@ import type {
   SpicyDisagreement,
   SquadLakehouse,
   TasteSimilarity,
+  UserCrowdAlignment,
   UserStat,
   WatchEntry,
 } from '../types'
@@ -1011,7 +1013,86 @@ export function buildSquadFromBundles(
 
   const sortedWatches = [...allWatches].sort((a, b) => b.watched_date.localeCompare(a.watched_date))
   const squadTitle =
-    userStats.length === 1 ? `${userStats[0].display_name} vs. IMDb` : `${userStats.map((u) => u.display_name).slice(0, 3).join(' · ')} Squad`
+    userStats.length === 1 ? `${userStats[0].display_name} vs. IMDb & Letterboxd` : `${userStats.map((u) => u.display_name).slice(0, 3).join(' · ')} Squad`
+
+  // Compute IMDb vs Letterboxd Crowd Benchmark across ALL users & modes
+  const perUserAlign: UserCrowdAlignment[] = userStats.map((u) => {
+    const uMatched = allWatches.filter(
+      (w) => w.user_id === u.user_id && w.rating !== null && catalogKeySet.has(w.movie_key),
+    )
+    if (uMatched.length === 0) {
+      return {
+        user_id: u.user_id,
+        display_name: u.display_name,
+        avatar: u.avatar,
+        matched_count: 0,
+        avg_user: u.avg_rating,
+        avg_imdb: 0,
+        avg_letterboxd: 0,
+        imdb_match_pct: 0,
+        letterboxd_match_pct: 0,
+        leans_toward: 'Balanced',
+      }
+    }
+    const avgU = Number((uMatched.reduce((s, w) => s + (w.rating ?? 0), 0) / uMatched.length).toFixed(2))
+    const avgI = Number((uMatched.reduce((s, w) => s + w.global_rating, 0) / uMatched.length).toFixed(2))
+    const avgL = Number(
+      (uMatched.reduce((s, w) => s + (movieMap.get(w.movie_key)?.letterboxd_rating ?? w.global_rating), 0) / uMatched.length).toFixed(2),
+    )
+    const iDiff = uMatched.reduce((s, w) => s + Math.abs((w.rating ?? 0) - w.global_rating), 0) / uMatched.length
+    const lDiff =
+      uMatched.reduce((s, w) => s + Math.abs((w.rating ?? 0) - (movieMap.get(w.movie_key)?.letterboxd_rating ?? w.global_rating)), 0) /
+      uMatched.length
+    const imdbPct = Number(Math.max(25, Math.min(99, (1 - iDiff / 2.2) * 100)).toFixed(1))
+    const lbPct = Number(Math.max(25, Math.min(99, (1 - lDiff / 2.2) * 100)).toFixed(1))
+    const leans: 'Letterboxd' | 'IMDb' | 'Balanced' =
+      lbPct - imdbPct >= 1.5 ? 'Letterboxd' : imdbPct - lbPct >= 1.5 ? 'IMDb' : 'Balanced'
+    return {
+      user_id: u.user_id,
+      display_name: u.display_name,
+      avatar: u.avatar,
+      matched_count: uMatched.length,
+      avg_user: avgU,
+      avg_imdb: avgI,
+      avg_letterboxd: avgL,
+      imdb_match_pct: imdbPct,
+      letterboxd_match_pct: lbPct,
+      leans_toward: leans,
+    }
+  })
+
+  const allMatchedRated = allWatches.filter((w) => w.rating !== null && catalogKeySet.has(w.movie_key))
+  const totalRatedCount = allWatches.filter((w) => w.rating !== null).length
+  let crowdBenchmark: CrowdBenchmarkSummary | null = null
+  if (allMatchedRated.length > 0) {
+    const avgSquad = Number((allMatchedRated.reduce((s, w) => s + (w.rating ?? 0), 0) / allMatchedRated.length).toFixed(2))
+    const avgI = Number((allMatchedRated.reduce((s, w) => s + w.global_rating, 0) / allMatchedRated.length).toFixed(2))
+    const avgL = Number(
+      (
+        allMatchedRated.reduce((s, w) => s + (movieMap.get(w.movie_key)?.letterboxd_rating ?? w.global_rating), 0) /
+        allMatchedRated.length
+      ).toFixed(2),
+    )
+    const iDiff = allMatchedRated.reduce((s, w) => s + Math.abs((w.rating ?? 0) - w.global_rating), 0) / allMatchedRated.length
+    const lDiff =
+      allMatchedRated.reduce(
+        (s, w) => s + Math.abs((w.rating ?? 0) - (movieMap.get(w.movie_key)?.letterboxd_rating ?? w.global_rating)),
+        0,
+      ) / allMatchedRated.length
+    const imdbPct = Number(Math.max(25, Math.min(99, (1 - iDiff / 2.2) * 100)).toFixed(1))
+    const lbPct = Number(Math.max(25, Math.min(99, (1 - lDiff / 2.2) * 100)).toFixed(1))
+    crowdBenchmark = {
+      matched_count: allMatchedRated.length,
+      total_rated: totalRatedCount,
+      avg_squad_rating: avgSquad,
+      avg_imdb_rating: avgI,
+      avg_letterboxd_rating: avgL,
+      imdb_match_pct: imdbPct,
+      letterboxd_match_pct: lbPct,
+      leans_toward: lbPct - imdbPct >= 1.5 ? 'Letterboxd' : imdbPct - lbPct >= 1.5 ? 'IMDb' : 'Balanced',
+      per_user: perUserAlign,
+    }
+  }
 
   return {
     meta: {
@@ -1029,6 +1110,7 @@ export function buildSquadFromBundles(
     all_watches: sortedWatches,
     movies: [...movieMap.values()],
     solo_imdb: soloImdb,
+    crowd_benchmark: crowdBenchmark,
     games: {
       guess_rating: sortedWatches
         .filter((w) => w.rating !== null)

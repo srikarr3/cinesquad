@@ -181,6 +181,31 @@ export interface SoloImdbSummary {
   letterboxd_splits?: SoloImdbSplit[]
 }
 
+export interface UserCrowdAlignment {
+  user_id: string
+  display_name: string
+  avatar: string
+  matched_count: number
+  avg_user: number
+  avg_imdb: number
+  avg_letterboxd: number
+  imdb_match_pct: number
+  letterboxd_match_pct: number
+  leans_toward: 'Letterboxd' | 'IMDb' | 'Balanced'
+}
+
+export interface CrowdBenchmarkSummary {
+  matched_count: number
+  total_rated: number
+  avg_squad_rating: number
+  avg_imdb_rating: number
+  avg_letterboxd_rating: number
+  imdb_match_pct: number
+  letterboxd_match_pct: number
+  leans_toward: 'Letterboxd' | 'IMDb' | 'Balanced'
+  per_user: UserCrowdAlignment[]
+}
+
 export interface SquadLakehouse {
   meta: {
     mode: string
@@ -197,6 +222,7 @@ export interface SquadLakehouse {
   all_watches: WatchEntry[]
   movies: MovieDim[]
   solo_imdb?: SoloImdbSummary | null
+  crowd_benchmark?: CrowdBenchmarkSummary | null
   games: {
     guess_rating: GuessRatingRound[]
     review_roast: ReviewRoastRound[]
