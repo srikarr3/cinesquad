@@ -1,68 +1,39 @@
-# CineSquad — Letterboxd Squad Analytics, Wrapped & Predictions
+# CineSquad
 
 Live App: **https://srikarr3.github.io/cinesquad/**
 
-CineSquad turns Letterboxd watch histories into a friend-group cinema universe: **Z-score calibrated archetypes**, **Taste Twins**, **Trendsetter Influence Graphs**, **shareable Wrapped posters**, and **data-driven prediction games**—hosted for **$0** on GitHub Pages with a **DuckDB + Parquet Medallion Lakehouse**.
+Letterboxd squad analytics, 6-slide Cinema Wrapped posters, Taste & Influence graphs, and prediction games—built with React + TypeScript and a DuckDB + Parquet Medallion pipeline for **$0** on GitHub Pages.
 
----
+## Features
+- **Squad**: Friend profiles, rating strictness, biggest disagreements, diary/review stream (`Read more` clamping, `Batch` tags), and IMDb + Letterboxd solo splits.
+- **Wrapped**: 6-slide squad and personal story decks (genre/peak-month DNA, IMDb vs. Letterboxd allegiance, hot takes, comfort rewatches) with `1080×1080` PNG export.
+- **Taste & Influence**: Confidence-weighted Taste Twins, curved SVG Trendsetter Map (excluding bulk backlog days), IMDb vs. Letterboxd benchmark table, and monthly watch activity.
+- **Preds & Games**: *Rate Preds* (dynamic harshness odds), *Squad vs. IMDb*, *Review Roast*, *Movie Night Picker* (with wheel spin), and shareable *Custom Preds* (`#p=`).
+- **In-Browser Uploads & Short Links**: 3-step Letterboxd export guide, name before/after upload, Solo vs. IMDb/Letterboxd + Compare vs. Critics, RSS XML paste, and compressed `#s=` share links.
+- **Theme**: Cream (`#F3EEE3`), Ink Black (`#111111`), and Burnt Orange (`#D9541E`) defaulting to system light/dark preference.
 
-## What Was Built
+## Pipeline (`pipeline/`)
+- `generate_demo_data.py`: Demo exports for 4 profiles (`arjun`, `maya`, `kabir`, `zoya`) and a 152-film IMDb + Letterboxd catalog.
+- `enrich_imdb.py`: IMDb TSV parsing (`\N` nulls, `isAdult` filter, accent/punctuation normalization, `±1` year matching).
+- `ingest_rss.py`: Fetches recent public Letterboxd RSS logs (`letterboxd.com/<username>/rss/`).
+- `run_medallion.py`: DuckDB Bronze → Silver → Gold pipeline outputting 8 Parquet tables (`data/silver/`, `data/gold/`) and `web/public/data/squad_lakehouse.json` with batch-logger isolation and BOM-safe CSV merging.
+- `test_pipeline.py`: Unit tests for Parquet tables, Z-scores, batch isolation, and IMDb/BOM edge cases.
 
-### 1. Web App (`web/`)
-- **Squad Overview**: Friend cinema profiles, rating strictness vs. IMDb, **Biggest Disagreements** hall of fame, and filterable **Recent Diary & Reviews** with expandable long reviews (`Read more / Show less`) and `Batch` badges.
-- **Cinema Wrapped**: Swipeable story cards for the full squad or individual friends with one-click `1080×1080` **Export PNG** posters.
-- **Taste & Influence**: Z-score cosine **Taste Twins** similarity matrix, interactive SVG **Trendsetter Map** (excluding bulk backlog days), and monthly watch velocity chart.
-- **Preds & Games**:
-  - **Rate Preds**: Dynamic payout multipliers calculated from each friend's harshness index + IMDb baseline, with live **Accuracy %** and streak tracking.
-  - **Squad vs. IMDb**: Guess whether the squad rated a film higher or lower than IMDb.
-  - **Review Roast**: Match masked reviews to the friend who wrote them (or Solo Flashback rating quiz).
-  - **Movie Night Picker**: Toggle who is watching tonight to rank unwatched/watchlisted films by group fit.
-  - **Custom Pred**: Open and settle live `YES / NO` hangout predictions.
-- **Zero-Backend Real Data Uploader**:
-  - Built-in **3-step Letterboxd ZIP export guide**.
-  - Name friends **before or after** selecting `.zip` or `.cinesquad.json` snapshots.
-  - **Solo vs. IMDb Mode** (for 1 ZIP) + **Compare vs. Built-In Critics** workaround.
-  - **1-Click Share Link (`#share=...`)**, **Download Snapshot (`.cinesquad.json`)**, and **Username RSS XML Paste**.
-- **Design System**: Editorial Cream (`#F3EEE3`), Ink Black (`#111111`), and Burnt Orange (`#D9541E`) palette with Light / Dark / System theme toggle.
-
-### 2. Data Engineering Pipeline (`pipeline/`)
-- **`pipeline/generate_demo_data.py`**: Generates Bronze Letterboxd CSV exports for 4 demo personas (`arjun`, `maya`, `kabir`, `zoya`) plus an 85-film enriched catalog (`movies_catalog.csv`).
-- **`pipeline/enrich_imdb.py`**: Handles IMDb TSV `\N` nulls, `isAdult` filtering, Unicode accent/punctuation normalization, and `±1` year premiere-vs-theatrical matching without colliding across remakes.
-- **`pipeline/ingest_rss.py`**: Pulls recent public Letterboxd RSS logs (`https://letterboxd.com/<username>/rss/`) into Bronze CSVs.
-- **`pipeline/run_medallion.py`**: DuckDB Bronze → Silver → Gold pipeline outputting 8 `.parquet` tables (`dim_movies`, `fact_watches`, `fact_watchlist`, `user_stats`, `taste_similarity`, `influence_graph`, `spicy_disagreements`, `monthly_vibe`) with **batch-logger isolation** (`>= 6` logs on one date excluded from trendsetter influence edges) and UTF-8 BOM + diary-less review/rating merging.
-- **`pipeline/test_pipeline.py`**: Automated unit tests covering Parquet invariants, Z-score centering, batch-logger isolation, IMDb TSV edge cases, and BOM CSV merging.
-
----
-
-## What's Needed to Run Locally
-
-- **Frontend:** Node.js 20+ (`npm`)
-- **DE Pipeline (optional — only needed to regenerate Parquet/JSON):** Python 3.11+ with `duckdb`
+## Run Locally
 
 ```powershell
-# 1. Run Python pipeline & unit tests (optional)
-python -m venv .venv
-.\.venv\Scripts\python -m pip install duckdb
-.\.venv\Scripts\python pipeline\generate_demo_data.py
-.\.venv\Scripts\python pipeline\run_medallion.py --mode demo
-.\.venv\Scripts\python -m unittest pipeline\test_pipeline.py -v
-
-# 2. Run the frontend locally
+# Frontend (Node.js 20+)
 cd web
 npm install
 npm run dev
 ```
 
-### Switching to Real Friends Locally
 ```powershell
-# Pull recent public RSS logs for friend usernames
-.\.venv\Scripts\python pipeline\ingest_rss.py friend1 friend2 friend3
-.\.venv\Scripts\python pipeline\run_medallion.py --mode real
-
-# Or place Letterboxd Export ZIPs into data/bronze/real/zips/, then run:
-.\.venv\Scripts\python pipeline\run_medallion.py --mode real
+# Optional: regenerate demo data, run DuckDB pipeline & tests (Python + DuckDB)
+.\.venv\Scripts\python pipeline\generate_demo_data.py
+.\.venv\Scripts\python pipeline\run_medallion.py --mode demo
+.\.venv\Scripts\python -m unittest pipeline\test_pipeline.py -v
 ```
 
-### GitHub Pages Deployment
-- Configured via `.github/workflows/deploy.yml` and `web/vite.config.ts`.
-- Pushing to `main` automatically builds `web/` and deploys to `https://srikarr3.github.io/cinesquad/`.
+## Deploy
+- GitHub Actions (`.github/workflows/deploy.yml`) builds `web/` and deploys to GitHub Pages on push to `main`.
