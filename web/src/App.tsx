@@ -9,13 +9,16 @@ import type { PipelineMetrics, SquadLakehouse } from './types'
 import {
   buildSquadFromBundles,
   decodeBundleFromHash,
+  decodeCustomPredFromHash,
   lakehouseUserToBundle,
+  type ShareablePredPayload,
   type UserSnapshotBundle,
 } from './utils/zipIngest'
 
 type Tab = 'squad' | 'wrapped' | 'taste' | 'arena'
 type ThemeMode = 'light' | 'dark' | 'system'
 export const COLLECTED_UPLOADS_KEY = 'cinesquad_collected_uploads_v1'
+const POINTS_KEY = 'cinesquad_vibe_pts_v1'
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('squad')
@@ -28,12 +31,25 @@ export default function App() {
   const [activeData, setActiveData] = useState<SquadLakehouse | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const [points, setPoints] = useState<number>(500)
+  const [points, setPoints] = useState<number>(() => {
+    const raw = localStorage.getItem(POINTS_KEY)
+    const n = raw ? Number(raw) : 500
+    return Number.isFinite(n) && n >= 0 ? n : 500
+  })
   const [streak, setStreak] = useState<number>(0)
   const [toast, setToast] = useState<string | null>(null)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [stagedFriends, setStagedFriends] = useState<StagedFriend[]>([])
+  const [incomingPred, setIncomingPred] = useState<ShareablePredPayload | null>(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(POINTS_KEY, String(points))
+    } catch {
+      // Ignore quota errors
+    }
+  }, [points])
 
   useEffect(() => {
     if (theme === 'system') {
@@ -87,6 +103,15 @@ export default function App() {
     ])
       .then(([squad]: [SquadLakehouse, PipelineMetrics | null]) => {
         setDemoData(squad)
+
+        const sharedPred = decodeCustomPredFromHash(window.location.hash)
+        if (sharedPred) {
+          setIncomingPred(sharedPred)
+          setTab('arena')
+          setActiveData(squad)
+          showToast(`${sharedPred.by} challenged you: “${sharedPred.q}”`)
+          return
+        }
 
         const sharedBundle = decodeBundleFromHash(window.location.hash)
         if (sharedBundle) {
@@ -284,6 +309,8 @@ export default function App() {
             data={activeData}
             points={points}
             streak={streak}
+            incomingPred={incomingPred}
+            onClearIncomingPred={() => setIncomingPred(null)}
             onResolvePred={handleResolvePred}
             onAwardPoints={handleAwardPoints}
           />

@@ -1,12 +1,28 @@
-import { useMemo, useState } from 'react'
-import { Clapperboard, Flame, Globe, MessageSquareQuote, Popcorn, RefreshCw, Trophy, Zap } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Clapperboard,
+  Copy,
+  Dices,
+  Flame,
+  Globe,
+  MessageSquareQuote,
+  Popcorn,
+  RefreshCw,
+  SkipForward,
+  Trash2,
+  Trophy,
+  Zap,
+} from 'lucide-react'
 import type { SquadLakehouse, UserStat } from '../types'
+import { encodeCustomPredLink, type ShareablePredPayload } from '../utils/zipIngest'
 import ReviewText from './ReviewText'
 
 interface Props {
   data: SquadLakehouse
   points: number
   streak: number
+  incomingPred?: ShareablePredPayload | null
+  onClearIncomingPred?: () => void
   onResolvePred: (won: boolean, delta: number, message: string) => void
   onAwardPoints: (delta: number, message: string) => void
 }
@@ -14,44 +30,114 @@ interface Props {
 interface CustomPred {
   id: string
   question: string
+  author: string
   side: 'YES' | 'NO'
   stake: number
   status: 'open' | 'won' | 'lost'
 }
 
-export default function PartyArena({ data, points, streak, onResolvePred, onAwardPoints }: Props) {
-  const [gameMode, setGameMode] = useState<'guess-rating' | 'squad-imdb' | 'review-roast' | 'movie-night' | 'custom-pred'>('guess-rating')
+const CUSTOM_PREDS_KEY = 'cinesquad_custom_preds_v1'
 
-  // Live accuracy tracker
+export default function PartyArena({
+  data,
+  points,
+  streak,
+  incomingPred,
+  onClearIncomingPred,
+  onResolvePred,
+  onAwardPoints,
+}: Props) {
+  const [gameMode, setGameMode] = useState<'guess-rating' | 'squad-imdb' | 'review-roast' | 'movie-night' | 'custom-pred'>(
+    () => (incomingPred ? 'custom-pred' : 'guess-rating'),
+  )
+
   const [predsTotal, setPredsTotal] = useState(0)
   const [predsWon, setPredsWon] = useState(0)
 
-  // Mode 1: Dynamic-odds Rate Preds
   const [grIndex, setGrIndex] = useState(0)
   const [stake, setStake] = useState(50)
   const [grResult, setGrResult] = useState<{ won: boolean; text: string } | null>(null)
 
-  // Mode 2: Squad vs IMDb Hot Take Pred
   const [siIndex, setSiIndex] = useState(0)
+  const [siStake, setSiStake] = useState(50)
   const [siResult, setSiResult] = useState<{ won: boolean; text: string } | null>(null)
 
-  // Mode 3: Who Wrote This Review?
   const [rrIndex, setRrIndex] = useState(0)
   const [rrResult, setRrResult] = useState<{ won: boolean; text: string } | null>(null)
 
-  // Mode 4: Movie Night Compromise
   const [presentIds, setPresentIds] = useState<string[]>(() => data.user_stats.map((u) => u.user_id))
+  const [wheelWinner, setWheelWinner] = useState<string | null>(null)
 
-  // Mode 5: Live Custom Hangout Preds
+  const [customAuthor, setCustomAuthor] = useState('')
   const [customQuestion, setCustomQuestion] = useState('')
   const [customSide, setCustomSide] = useState<'YES' | 'NO'>('YES')
   const [customStake, setCustomStake] = useState(50)
-  const [customPreds, setCustomPreds] = useState<CustomPred[]>([
-    { id: 'cp-1', question: 'Everyone finishes tonight’s pick without checking phones', side: 'YES', stake: 50, status: 'open' },
-  ])
+  const [customPreds, setCustomPreds] = useState<CustomPred[]>(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_PREDS_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as CustomPred[]
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      }
+    } catch {
+      // Ignore invalid localStorage
+    }
+    return [
+      {
+        id: 'cp-default',
+        question: 'Everyone finishes tonight’s movie pick without checking phones',
+        author: 'Squad',
+        side: 'YES',
+        stake: 50,
+        status: 'open',
+      },
+    ]
+  })
 
-  // Cozy Room Perks
   const [unlockedPerks, setUnlockedPerks] = useState<string[]>([])
+
+  // Reset squad-dependent game state whenever the active squad/ZIPs change
+  useEffect(() => {
+    setPresentIds(data.user_stats.map((u) => u.user_id))
+    setGrIndex(0)
+    setGrResult(null)
+    setSiIndex(0)
+    setSiResult(null)
+    setRrIndex(0)
+    setRrResult(null)
+    setWheelWinner(null)
+  }, [data.meta.generated_at, data.user_stats])
+
+  // Persist custom preds locally
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_PREDS_KEY, JSON.stringify(customPreds.slice(0, 20)))
+    } catch {
+      // Ignore quota errors
+    }
+  }, [customPreds])
+
+  // Merge shared incoming #pred= link
+  useEffect(() => {
+    if (!incomingPred) return
+    setGameMode('custom-pred')
+    setCustomPreds((prev) => {
+      const duplicate = prev.some((p) => p.question === incomingPred.q && p.status === 'open')
+      if (duplicate) return prev
+      return [
+        {
+          id: `shared-${Date.now()}`,
+          question: incomingPred.q,
+          author: incomingPred.by,
+          side: incomingPred.side,
+          stake: incomingPred.stake,
+          status: 'open',
+        },
+        ...prev,
+      ]
+    })
+    onClearIncomingPred?.()
+  }, [incomingPred, onClearIncomingPred])
 
   const userMap = useMemo(() => {
     const m = new Map<string, UserStat>()
@@ -65,16 +151,15 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
     onResolvePred(won, delta, msg)
   }
 
+  // 1. Rate Preds
   const grList = data.games.guess_rating
   const grRound = grList.length ? grList[grIndex % grList.length] : null
 
-  // Compute smart odds from friend harshness + global rating
   const grOdds = useMemo(() => {
     if (!grRound) return { expected: 3.8, overMult: 1.8, underMult: 1.8, harshHint: '' }
     const u = userMap.get(grRound.user_id)
     const harsh = u?.harshness_index ?? 0
     const expected = Number((grRound.global_rating + harsh).toFixed(2))
-    // Higher expected rating -> Over 4.0 is favorite (lower mult), Under 4.0 is underdog (higher mult)
     const probOver = Math.max(0.22, Math.min(0.78, 0.5 + (expected - 3.85) * 0.35))
     const overMult = Number(Math.max(1.3, Math.min(3.2, 0.95 / probOver)).toFixed(1))
     const underMult = Number(Math.max(1.3, Math.min(3.2, 0.95 / (1 - probOver))).toFixed(1))
@@ -87,14 +172,15 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
     return { expected, overMult, underMult, harshHint }
   }, [grRound, userMap])
 
+  const effectiveGrStake = points > 0 ? Math.min(stake, points) : 0
+
   const handleRatingPred = (choice: 'over' | 'under') => {
-    if (!grRound || grResult) return
-    const safeStake = Math.min(stake, Math.max(points, 10))
+    if (!grRound || grResult || effectiveGrStake <= 0) return
     const isOver = grRound.actual_rating >= 4.0
     const won = (choice === 'over' && isOver) || (choice === 'under' && !isOver)
     const baseMult = choice === 'over' ? grOdds.overMult : grOdds.underMult
     const streakBonus = Math.min(streak, 4) * 0.15
-    const delta = won ? Math.round(safeStake * (baseMult + streakBonus)) : -safeStake
+    const delta = won ? Math.round(effectiveGrStake * (baseMult + streakBonus)) : -effectiveGrStake
     const who = userMap.get(grRound.user_id)?.display_name ?? grRound.user_id
     const msg = won
       ? `Nailed it! ${who} rated “${grRound.title}” ${grRound.actual_rating}★ (+${delta} pts)`
@@ -103,7 +189,7 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
     recordPred(won, delta, msg)
   }
 
-  // Squad vs IMDb dataset
+  // 2. Squad vs IMDb (with clean fallback if gaps are small)
   const squadVsImdbRounds = useMemo(() => {
     const byMovie = new Map<string, { title: string; year: number; director: string; genre: string; global: number; ratings: number[] }>()
     data.all_watches.forEach((w) => {
@@ -119,31 +205,42 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
       cur.ratings.push(w.rating)
       byMovie.set(w.movie_key, cur)
     })
-    return [...byMovie.entries()]
-      .map(([key, item]) => {
-        const squadAvg = Number((item.ratings.reduce((a, b) => a + b, 0) / item.ratings.length).toFixed(2))
-        const diff = Number((squadAvg - item.global).toFixed(2))
-        return { key, ...item, squadAvg, diff }
-      })
-      .filter((r) => Math.abs(r.diff) >= 0.2)
-      .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
+    const all = [...byMovie.entries()].map(([key, item]) => {
+      const squadAvg = Number((item.ratings.reduce((a, b) => a + b, 0) / item.ratings.length).toFixed(2))
+      const diff = Number((squadAvg - item.global).toFixed(2))
+      return { key, ...item, squadAvg, diff }
+    })
+    const strong = all.filter((r) => Math.abs(r.diff) >= 0.2).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
+    if (strong.length >= 3) return strong
+    return all.filter((r) => Math.abs(r.diff) > 0).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
   }, [data.all_watches])
 
   const siRound = squadVsImdbRounds.length ? squadVsImdbRounds[siIndex % squadVsImdbRounds.length] : null
+  const effectiveSiStake = points > 0 ? Math.min(siStake, points) : 0
 
   const handleSquadVsImdb = (guess: 'higher' | 'lower') => {
-    if (!siRound || siResult) return
+    if (!siRound || siResult || effectiveSiStake <= 0) return
     const won = (guess === 'higher' && siRound.diff >= 0) || (guess === 'lower' && siRound.diff < 0)
-    const delta = won ? 85 : -30
+    const delta = won ? Math.round(effectiveSiStake * 1.7) : -effectiveSiStake
     const dirLabel = siRound.diff >= 0 ? 'HIGHER' : 'LOWER'
     const msg = won
-      ? `Right call! Squad rated “${siRound.title}” ${siRound.squadAvg}★ vs IMDb ${siRound.global}★ (+${delta} pts)`
-      : `Actually ${dirLabel}! Squad ${siRound.squadAvg}★ vs IMDb ${siRound.global}★ (${delta} pts)`
+      ? `Right call! Rated ${siRound.squadAvg}★ vs IMDb ${siRound.global}★ (+${delta} pts)`
+      : `Actually ${dirLabel}! Rated ${siRound.squadAvg}★ vs IMDb ${siRound.global}★ (${delta} pts)`
     setSiResult({ won, text: msg })
     recordPred(won, delta, msg)
   }
 
-  const rrList = data.games.review_roast
+  // 3. Review Roast (handles <2 distinct review authors gracefully by switching to rating flashback)
+  const distinctReviewAuthors = useMemo(() => {
+    return new Set(data.games.review_roast.map((r) => r.actual_user_id)).size
+  }, [data.games.review_roast])
+
+  const multiAuthorRoast = data.user_stats.length > 1 && distinctReviewAuthors >= 2
+  const rrList = useMemo(() => {
+    if (multiAuthorRoast) return data.games.review_roast
+    return data.games.review_roast.filter((r) => r.rating !== null)
+  }, [data.games.review_roast, multiAuthorRoast])
+
   const rrRound = rrList.length ? rrList[rrIndex % rrList.length] : null
 
   const handleReviewGuess = (guessedUserId: string) => {
@@ -162,39 +259,102 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
     if (!rrRound || rrResult || rrRound.rating === null) return
     const won = (choice === 'over' && rrRound.rating >= 4.0) || (choice === 'under' && rrRound.rating < 4.0)
     const delta = won ? 75 : 10
+    const who = userMap.get(rrRound.actual_user_id)?.display_name ?? 'They'
     const msg = won
-      ? `Good memory! You gave “${rrRound.title}” ${rrRound.rating}★ (+${delta} pts)`
-      : `You actually gave “${rrRound.title}” ${rrRound.rating}★ (+10 pts)`
+      ? `Good memory! ${who} gave “${rrRound.title}” ${rrRound.rating}★ (+${delta} pts)`
+      : `${who} actually gave “${rrRound.title}” ${rrRound.rating}★ (+10 pts)`
     setRrResult({ won, text: msg })
     recordPred(won, delta, msg)
   }
 
+  // 4. Movie Night Picker
+  const togglePresent = (uid: string) => {
+    setWheelWinner(null)
+    setPresentIds((prev) =>
+      prev.includes(uid) ? (prev.length > 1 ? prev.filter((id) => id !== uid) : prev) : [...prev, uid],
+    )
+  }
+
+  const dynamicPicks = useMemo(() => {
+    const validPresent = presentIds.filter((uid) => userMap.has(uid))
+    const activeIds = validPresent.length > 0 ? validPresent : data.user_stats.map((u) => u.user_id)
+    return [...data.movie_night_picks]
+      .map((p) => {
+        const fits = activeIds.map((uid) => p.per_user_fit[uid] ?? 75)
+        const minF = Math.min(...fits)
+        const avgF = fits.reduce((a, b) => a + b, 0) / Math.max(fits.length, 1)
+        const wlMatches = p.watchlist_users.filter((u) => activeIds.includes(u)).length
+        const score = Number((0.45 * minF + 0.35 * avgF + wlMatches * 5 + p.global_rating * 3).toFixed(1))
+        return { ...p, activeIds, dynamicScore: score, dynamicAvgFit: Math.round(avgF) }
+      })
+      .sort((a, b) => b.dynamicScore - a.dynamicScore)
+      .slice(0, 4)
+  }, [data.movie_night_picks, data.user_stats, presentIds, userMap])
+
+  const spinMovieWheel = () => {
+    if (!dynamicPicks.length) return
+    const pick = dynamicPicks[Math.floor(Math.random() * dynamicPicks.length)]
+    setWheelWinner(pick.movie_key)
+    onAwardPoints(15, `Wheel picked “${pick.title}” for tonight! +15 hype pts`)
+  }
+
+  // 5. Shareable Custom Preds
   const createCustomPred = () => {
-    const q = customQuestion.trim()
+    const q = customQuestion.trim().slice(0, 140)
     if (!q) return
+    const by = customAuthor.trim() || data.user_stats[0]?.display_name || 'Friend'
     const item: CustomPred = {
       id: `cp-${Date.now()}`,
       question: q,
+      author: by,
       side: customSide,
       stake: customStake,
       status: 'open',
     }
     setCustomPreds((prev) => [item, ...prev])
     setCustomQuestion('')
-    onAwardPoints(0, `Live pred opened: “${q}”`)
+    onAwardPoints(0, `Pred created: “${q}” — click Share Link to challenge friends!`)
+  }
+
+  const toggleCustomSide = (id: string, side: 'YES' | 'NO') => {
+    setCustomPreds((prev) => prev.map((p) => (p.id === id && p.status === 'open' ? { ...p, side } : p)))
+  }
+
+  const shareCustomPred = async (cp: CustomPred) => {
+    const link = encodeCustomPredLink({
+      v: 1,
+      q: cp.question,
+      by: cp.author,
+      stake: cp.stake,
+      side: cp.side,
+    })
+    try {
+      await navigator.clipboard.writeText(link)
+      onAwardPoints(0, 'Copied Pred Challenge Link! Paste it in your group chat.')
+    } catch {
+      onAwardPoints(0, 'Copy failed — check browser clipboard permissions.')
+    }
   }
 
   const resolveCustomPred = (id: string, outcome: 'YES' | 'NO') => {
     const target = customPreds.find((p) => p.id === id)
     if (!target || target.status !== 'open') return
+    if (points <= 0) {
+      onAwardPoints(250, 'Auto-refilled +250 pts so you can settle predictions!')
+    }
+    const safeStake = Math.min(target.stake, Math.max(points, target.stake))
     const won = target.side === outcome
-    const delta = won ? Math.round(target.stake * 1.9) : -target.stake
+    const delta = won ? Math.round(safeStake * 1.9) : -Math.min(target.stake, points)
     setCustomPreds((prev) => prev.map((p) => (p.id === id ? { ...p, status: won ? 'won' : 'lost' } : p)))
     recordPred(
       won,
       delta,
       won ? `Custom pred hit (${outcome})! +${delta} pts` : `Custom pred missed (${outcome}) (${delta} pts)`,
     )
+  }
+
+  const deleteCustomPred = (id: string) => {
+    setCustomPreds((prev) => prev.filter((p) => p.id !== id))
   }
 
   const buyPerk = (id: string, cost: number, label: string) => {
@@ -206,26 +366,6 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
     setUnlockedPerks((prev) => [...prev, id])
     onAwardPoints(-cost, `Activated ${label} for tonight’s room!`)
   }
-
-  const togglePresent = (uid: string) => {
-    setPresentIds((prev) =>
-      prev.includes(uid) ? (prev.length > 1 ? prev.filter((id) => id !== uid) : prev) : [...prev, uid],
-    )
-  }
-
-  const dynamicPicks = useMemo(() => {
-    return [...data.movie_night_picks]
-      .map((p) => {
-        const fits = presentIds.map((uid) => p.per_user_fit[uid] ?? 70)
-        const minF = Math.min(...fits)
-        const avgF = fits.reduce((a, b) => a + b, 0) / fits.length
-        const wlMatches = p.watchlist_users.filter((u) => presentIds.includes(u)).length
-        const score = Number((0.45 * minF + 0.35 * avgF + wlMatches * 5 + p.global_rating * 3).toFixed(1))
-        return { ...p, dynamicScore: score, dynamicAvgFit: Math.round(avgF) }
-      })
-      .sort((a, b) => b.dynamicScore - a.dynamicScore)
-      .slice(0, 4)
-  }, [data.movie_night_picks, presentIds])
 
   const hitRatePct = predsTotal > 0 ? Math.round((predsWon / predsTotal) * 100) : null
 
@@ -239,7 +379,7 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
               <Trophy size={19} color="var(--accent)" /> Preds &amp; Party Games
             </h2>
             <p className="card-sub" style={{ marginBottom: 0 }}>
-              Odds adapt to each friend’s rating strictness—build streaks and spend points on room perks.
+              Odds adapt to each friend’s rating strictness—or share a live Custom Pred link with your group chat.
             </p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -270,7 +410,7 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
             <Clapperboard size={15} /> Movie Night Picker
           </button>
           <button className={`btn btn-sm ${gameMode === 'custom-pred' ? 'btn-primary' : ''}`} onClick={() => setGameMode('custom-pred')}>
-            <Zap size={15} /> Custom Pred
+            <Zap size={15} /> Custom Pred (Shareable)
           </button>
         </div>
       </div>
@@ -282,7 +422,9 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
             grRound ? (
               <div className="card card-ink-border" style={{ borderTop: '5px solid var(--accent)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span className="badge badge-accent">Rate Pred #{grIndex + 1}</span>
+                  <span className="badge badge-accent">
+                    Round {(grIndex % grList.length) + 1} / {grList.length}
+                  </span>
                   <span className="brand-sub">{grRound.hint}</span>
                 </div>
 
@@ -308,28 +450,52 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                     Scout note: {grOdds.harshHint}
                   </div>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Stake:</span>
-                    {[25, 50, 100].map((amt) => (
-                      <button
-                        key={amt}
-                        className={`btn btn-sm ${stake === amt ? 'btn-ink' : ''}`}
-                        onClick={() => setStake(amt)}
-                        disabled={!!grResult}
-                      >
-                        {amt} pts
+                  {points <= 0 ? (
+                    <div className="empty-state" style={{ padding: 16 }}>
+                      <p style={{ margin: '0 0 10px' }}>You’re out of points!</p>
+                      <button className="btn btn-sm btn-primary" onClick={() => onAwardPoints(250, 'Free Vibe Refill! +250 pts')}>
+                        Claim +250 Free Refill
                       </button>
-                    ))}
-                  </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
+                        <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Stake:</span>
+                        {[25, 50, 100].map((amt) => (
+                          <button
+                            key={amt}
+                            className={`btn btn-sm ${stake === amt ? 'btn-ink' : ''}`}
+                            onClick={() => setStake(amt)}
+                            disabled={!!grResult || points < amt}
+                          >
+                            {amt} pts
+                          </button>
+                        ))}
+                        {effectiveGrStake < stake && (
+                          <span className="brand-sub">(betting {effectiveGrStake} pts)</span>
+                        )}
+                      </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <button className="btn btn-primary" disabled={!!grResult} onClick={() => handleRatingPred('over')}>
-                      ⭐ 4.0★+ ({grOdds.overMult}×)
-                    </button>
-                    <button className="btn btn-ink" disabled={!!grResult} onClick={() => handleRatingPred('under')}>
-                      🍿 Under 4.0★ ({grOdds.underMult}×)
-                    </button>
-                  </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <button className="btn btn-primary" disabled={!!grResult} onClick={() => handleRatingPred('over')}>
+                          ⭐ 4.0★+ ({grOdds.overMult}×)
+                        </button>
+                        <button className="btn btn-ink" disabled={!!grResult} onClick={() => handleRatingPred('under')}>
+                          🍿 Under 4.0★ ({grOdds.underMult}×)
+                        </button>
+                      </div>
+
+                      {!grResult && grList.length > 1 && (
+                        <button
+                          className="btn btn-sm"
+                          style={{ marginTop: 10 }}
+                          onClick={() => setGrIndex((i) => i + 1)}
+                        >
+                          <SkipForward size={14} /> Skip Film
+                        </button>
+                      )}
+                    </>
+                  )}
 
                   {grResult && (
                     <div className={`feedback-banner ${grResult.won ? 'feedback-win' : 'feedback-loss'}`}>
@@ -348,7 +514,9 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                 </div>
               </div>
             ) : (
-              <div className="empty-state">No rated films available for prediction rounds yet.</div>
+              <div className="empty-state">
+                No rated films found in this dataset—try <strong>Movie Night Picker</strong> or <strong>Custom Pred</strong>!
+              </div>
             )
           )}
 
@@ -356,7 +524,9 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
             siRound ? (
               <div className="card card-ink-border" style={{ borderTop: '5px solid var(--accent)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span className="badge badge-accent">Hot Take #{siIndex + 1}</span>
+                  <span className="badge badge-accent">
+                    Round {(siIndex % squadVsImdbRounds.length) + 1} / {squadVsImdbRounds.length}
+                  </span>
                   <span className="brand-sub">{siRound.genre} · {siRound.ratings.length} log(s)</span>
                 </div>
                 <h3 className="serif" style={{ fontSize: '2.1rem', margin: '6px 0 4px', fontWeight: 400 }}>
@@ -370,14 +540,44 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                   <div style={{ fontWeight: 700, marginBottom: 12 }}>
                     Did {data.user_stats.length === 1 ? data.user_stats[0].display_name : 'the Squad'} rate this HIGHER or LOWER than IMDb’s {siRound.global}★?
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <button className="btn btn-primary" disabled={!!siResult} onClick={() => handleSquadVsImdb('higher')}>
-                      📈 Higher (+85 pts)
+                  {points <= 0 ? (
+                    <button className="btn btn-sm btn-primary" onClick={() => onAwardPoints(250, 'Free Vibe Refill! +250 pts')}>
+                      Claim +250 Free Refill
                     </button>
-                    <button className="btn btn-ink" disabled={!!siResult} onClick={() => handleSquadVsImdb('lower')}>
-                      📉 Lower (+85 pts)
-                    </button>
-                  </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+                        <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Stake:</span>
+                        {[25, 50, 100].map((amt) => (
+                          <button
+                            key={amt}
+                            className={`btn btn-sm ${siStake === amt ? 'btn-ink' : ''}`}
+                            onClick={() => setSiStake(amt)}
+                            disabled={!!siResult || points < amt}
+                          >
+                            {amt} pts
+                          </button>
+                        ))}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <button className="btn btn-primary" disabled={!!siResult} onClick={() => handleSquadVsImdb('higher')}>
+                          📈 Higher (1.7×)
+                        </button>
+                        <button className="btn btn-ink" disabled={!!siResult} onClick={() => handleSquadVsImdb('lower')}>
+                          📉 Lower (1.7×)
+                        </button>
+                      </div>
+                      {!siResult && squadVsImdbRounds.length > 1 && (
+                        <button
+                          className="btn btn-sm"
+                          style={{ marginTop: 10 }}
+                          onClick={() => setSiIndex((i) => i + 1)}
+                        >
+                          <SkipForward size={14} /> Skip Film
+                        </button>
+                      )}
+                    </>
+                  )}
 
                   {siResult && (
                     <div className={`feedback-banner ${siResult.won ? 'feedback-win' : 'feedback-loss'}`}>
@@ -396,7 +596,9 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                 </div>
               </div>
             ) : (
-              <div className="empty-state">Rate more catalog films to unlock Squad vs. IMDb hot-take rounds.</div>
+              <div className="empty-state">
+                Rate more films from the catalog to compare against IMDb, or start a <strong>Custom Pred</strong>!
+              </div>
             )
           )}
 
@@ -404,9 +606,11 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
             rrRound ? (
               <div className="card card-ink-border" style={{ borderTop: '5px solid var(--accent)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span className="badge badge-ink">Review #{rrIndex + 1}</span>
+                  <span className="badge badge-ink">
+                    Review {(rrIndex % rrList.length) + 1} / {rrList.length}
+                  </span>
                   <span className="star-text">
-                    {data.user_stats.length === 1 ? 'Guess Rating' : rrRound.rating ? `${rrRound.rating}★` : 'Unrated'}
+                    {!multiAuthorRoast ? 'Guess Rating' : rrRound.rating ? `${rrRound.rating}★` : 'Unrated'}
                   </span>
                 </div>
                 <h3 className="serif" style={{ fontSize: '1.9rem', margin: '6px 0 12px', fontWeight: 400 }}>
@@ -427,7 +631,7 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                   <ReviewText text={rrRound.review_text} limit={220} />
                 </div>
 
-                {data.user_stats.length > 1 ? (
+                {multiAuthorRoast ? (
                   <>
                     <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 10 }}>
                       Who wrote this review? (+90 pts if right)
@@ -448,7 +652,7 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                 ) : (
                   <>
                     <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 10 }}>
-                      Solo Flashback: What star rating did you give this review?
+                      Rating Flashback ({userMap.get(rrRound.actual_user_id)?.display_name}): Was this 4.0★+ or under?
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                       <button className="btn btn-primary" disabled={!!rrResult} onClick={() => handleSoloReviewRatingGuess('over')}>
@@ -477,17 +681,26 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                 )}
               </div>
             ) : (
-              <div className="empty-state">No written reviews found in the current dataset.</div>
+              <div className="empty-state">
+                No written reviews found in this export—try <strong>Rate Preds</strong> or <strong>Custom Pred</strong>!
+              </div>
             )
           )}
 
           {gameMode === 'movie-night' && (
             <div className="card card-ink-border">
-              <h3 className="card-title">
-                <Clapperboard size={18} color="var(--accent)" /> Who’s Watching Tonight?
-              </h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                <h3 className="card-title" style={{ margin: 0 }}>
+                  <Clapperboard size={18} color="var(--accent)" /> Who’s Watching Tonight?
+                </h3>
+                {dynamicPicks.length > 0 && (
+                  <button className="btn btn-sm btn-primary" onClick={spinMovieWheel}>
+                    <Dices size={14} /> Spin Night Wheel
+                  </button>
+                )}
+              </div>
               <p className="card-sub">
-                Pick who’s in the room to rank the best unwatched films for everyone.
+                Pick who’s in the room to rank the best unwatched films—or spin the wheel to decide fast.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
                 {data.user_stats.map((u) => {
@@ -508,37 +721,41 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                 <div className="empty-state">No overlapping unwatched recommendations found.</div>
               ) : (
                 <div style={{ display: 'grid', gap: 12 }}>
-                  {dynamicPicks.map((p, idx) => (
-                    <div
-                      key={p.movie_key}
-                      style={{
-                        padding: 14,
-                        borderRadius: 12,
-                        background: 'var(--bg-recessed)',
-                        border: idx === 0 ? '2px solid var(--accent)' : '1px solid var(--border-hairline)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                        <div>
-                          <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>
-                            #{idx + 1} {p.title} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({p.year})</span>
+                  {dynamicPicks.map((p, idx) => {
+                    const isWheelHit = wheelWinner === p.movie_key
+                    return (
+                      <div
+                        key={p.movie_key}
+                        style={{
+                          padding: 14,
+                          borderRadius: 12,
+                          background: isWheelHit ? 'var(--accent-soft)' : 'var(--bg-recessed)',
+                          border: isWheelHit || idx === 0 ? '2px solid var(--accent)' : '1px solid var(--border-hairline)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                          <div>
+                            <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>
+                              {isWheelHit ? '🎯 WHEEL PICK: ' : `#${idx + 1} `}
+                              {p.title} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({p.year})</span>
+                            </div>
+                            <div className="brand-sub">
+                              {p.director} · {p.genres} · {p.runtime_min}m
+                            </div>
                           </div>
-                          <div className="brand-sub">
-                            {p.director} · {p.genres} · {p.runtime_min}m
-                          </div>
+                          <span className="badge badge-accent">{p.dynamicAvgFit}% Fit</span>
                         </div>
-                        <span className="badge badge-accent">{p.dynamicAvgFit}% Fit</span>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 8 }}>{p.reason}</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                          {p.activeIds.map((uid) => (
+                            <span key={uid} className="badge">
+                              {userMap.get(uid)?.avatar} {userMap.get(uid)?.display_name}: {p.per_user_fit[uid] ?? 75}%
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 8 }}>{p.reason}</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-                        {presentIds.map((uid) => (
-                          <span key={uid} className="badge">
-                            {userMap.get(uid)?.avatar} {userMap.get(uid)?.display_name}: {p.per_user_fit[uid] ?? 75}%
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -547,19 +764,32 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
           {gameMode === 'custom-pred' && (
             <div className="card card-ink-border">
               <h3 className="card-title">
-                <Zap size={18} color="var(--accent)" /> Live Hangout Preds
+                <Zap size={18} color="var(--accent)" /> Shareable Custom Preds
               </h3>
               <p className="card-sub">
-                Create a live Yes/No prediction while hanging out and settle it once it happens.
+                Create a live Yes/No prediction, copy its challenge link for friends, and settle it together.
               </p>
 
               <div style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 12, background: 'var(--bg-recessed)', marginBottom: 16 }}>
-                <input
-                  className="input"
-                  placeholder="e.g. Will someone fall asleep before the twist?"
-                  value={customQuestion}
-                  onChange={(e) => setCustomQuestion(e.target.value)}
-                />
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <input
+                    className="input"
+                    aria-label="Your name"
+                    placeholder="Your name"
+                    value={customAuthor}
+                    onChange={(e) => setCustomAuthor(e.target.value)}
+                    style={{ flex: '1 1 130px' }}
+                  />
+                  <input
+                    className="input"
+                    aria-label="Prediction question"
+                    maxLength={140}
+                    placeholder="e.g. Will someone fall asleep before the twist?"
+                    value={customQuestion}
+                    onChange={(e) => setCustomQuestion(e.target.value)}
+                    style={{ flex: '2 1 240px' }}
+                  />
+                </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                   <button type="button" className={`btn btn-sm ${customSide === 'YES' ? 'btn-primary' : ''}`} onClick={() => setCustomSide('YES')}>
                     Pick YES
@@ -578,38 +808,69 @@ export default function PartyArena({ data, points, streak, onResolvePred, onAwar
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gap: 10 }}>
-                {customPreds.map((cp) => (
-                  <div
-                    key={cp.id}
-                    style={{
-                      padding: 12,
-                      borderRadius: 12,
-                      background: 'var(--bg-recessed)',
-                      border: '1px solid var(--border-hairline)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                      <strong style={{ fontSize: '0.92rem' }}>{cp.question}</strong>
-                      <span className="badge badge-accent">{cp.side} · {cp.stake} pts</span>
+              {customPreds.length === 0 ? (
+                <div className="empty-state">No open predictions yet—create one above and share its link!</div>
+              ) : (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {customPreds.map((cp) => (
+                    <div
+                      key={cp.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 12,
+                        background: 'var(--bg-recessed)',
+                        border: '1px solid var(--border-hairline)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div>
+                          <strong style={{ fontSize: '0.94rem' }}>{cp.question}</strong>
+                          <div className="brand-sub">By {cp.author} · Stake: {cp.stake} pts</div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          aria-label="Delete pred"
+                          onClick={() => deleteCustomPred(cp.id)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+
+                      {cp.status === 'open' ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
+                          <span className="brand-sub">Your pick:</span>
+                          <button
+                            className={`btn btn-sm ${cp.side === 'YES' ? 'btn-primary' : ''}`}
+                            onClick={() => toggleCustomSide(cp.id, 'YES')}
+                          >
+                            YES
+                          </button>
+                          <button
+                            className={`btn btn-sm ${cp.side === 'NO' ? 'btn-ink' : ''}`}
+                            onClick={() => toggleCustomSide(cp.id, 'NO')}
+                          >
+                            NO
+                          </button>
+                          <button className="btn btn-sm" onClick={() => void shareCustomPred(cp)}>
+                            <Copy size={13} /> Share Link
+                          </button>
+                          <button className="btn btn-sm btn-primary" onClick={() => resolveCustomPred(cp.id, 'YES')}>
+                            Settle YES
+                          </button>
+                          <button className="btn btn-sm btn-ink" onClick={() => resolveCustomPred(cp.id, 'NO')}>
+                            Settle NO
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="brand-sub" style={{ marginTop: 8, fontWeight: 700 }}>
+                          {cp.status === 'won' ? '✅ Won' : '❌ Missed'} (picked {cp.side})
+                        </div>
+                      )}
                     </div>
-                    {cp.status === 'open' ? (
-                      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                        <button className="btn btn-sm btn-primary" onClick={() => resolveCustomPred(cp.id, 'YES')}>
-                          Settle YES
-                        </button>
-                        <button className="btn btn-sm btn-ink" onClick={() => resolveCustomPred(cp.id, 'NO')}>
-                          Settle NO
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="brand-sub" style={{ marginTop: 8, fontWeight: 700 }}>
-                        {cp.status === 'won' ? '✅ Won' : '❌ Missed'}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -330,6 +330,47 @@ export function encodeBundleShareLink(bundle: UserSnapshotBundle): string {
   return `${baseUrl}#share=${b64}`
 }
 
+export interface ShareablePredPayload {
+  v: 1
+  q: string
+  by: string
+  stake: number
+  side: 'YES' | 'NO'
+}
+
+export function encodeCustomPredLink(pred: ShareablePredPayload): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(pred))
+  let binary = ''
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b)
+  })
+  const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const baseUrl = window.location.href.split('#')[0].split('?')[0]
+  return `${baseUrl}#pred=${b64}`
+}
+
+export function decodeCustomPredFromHash(hash: string): ShareablePredPayload | null {
+  const m = hash.match(/pred=([A-Za-z0-9\-_]+)/)
+  if (!m) return null
+  try {
+    let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/')
+    while (b64.length % 4) b64 += '='
+    const binary = atob(b64)
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as ShareablePredPayload
+    if (!parsed || typeof parsed.q !== 'string' || !parsed.q.trim()) return null
+    return {
+      v: 1,
+      q: parsed.q.trim().slice(0, 140),
+      by: (parsed.by || 'A friend').trim().slice(0, 40),
+      stake: Number.isFinite(parsed.stake) && parsed.stake >= 10 ? parsed.stake : 50,
+      side: parsed.side === 'NO' ? 'NO' : 'YES',
+    }
+  } catch {
+    return null
+  }
+}
+
 export function decodeBundleFromHash(hash: string): UserSnapshotBundle | null {
   const m = hash.match(/share=([A-Za-z0-9\-_]+)/)
   if (!m) return null
