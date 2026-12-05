@@ -330,7 +330,7 @@ export default function PartyArena({
     })
     try {
       await navigator.clipboard.writeText(link)
-      onAwardPoints(0, 'Copied Pred Challenge Link! Paste it in your group chat.')
+      onAwardPoints(0, `Copied short Pred Link! (${link.length} chars)`)
     } catch {
       onAwardPoints(0, 'Copy failed — check browser clipboard permissions.')
     }

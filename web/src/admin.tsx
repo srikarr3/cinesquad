@@ -106,17 +106,17 @@ function AdminApp() {
     }
   }
 
-  const handleImportShareLinks = () => {
+  const handleImportShareLinks = async () => {
     if (!demoData || !shareLinksInput.trim()) return
     const lines = shareLinksInput
       .split(/\s+/)
       .map((s) => s.trim())
       .filter(Boolean)
     const decoded: UserSnapshotBundle[] = []
-    lines.forEach((line) => {
-      const b = decodeBundleFromHash(line)
+    for (const line of lines) {
+      const b = await decodeBundleFromHash(line, demoData.movies)
       if (b) decoded.push(b)
-    })
+    }
     if (!decoded.length) {
       showToast('No valid #share=... links found in pasted text.')
       return
@@ -226,7 +226,7 @@ function AdminApp() {
         <div className="card card-ink-border section" style={{ marginBottom: 18 }}>
           <h3 className="card-title">Paste Collected Friend Share Links (#share=…)</h3>
           <p className="card-sub">
-            Paste one or more <code>#share=...</code> URLs sent by friends (one per line) to merge all of them alongside any ZIPs or browser uploads.
+            Paste one or more <code>#s=...</code> or <code>#share=...</code> URLs sent by friends (one per line) to merge all of them alongside any ZIPs or browser uploads.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <textarea
@@ -241,7 +241,7 @@ function AdminApp() {
               type="button"
               className="btn btn-primary"
               disabled={!shareLinksInput.trim()}
-              onClick={handleImportShareLinks}
+              onClick={() => void handleImportShareLinks()}
             >
               Merge Share Links
             </button>
@@ -258,6 +258,7 @@ function AdminApp() {
       <UploadSquadModal
         open={uploadOpen}
         importing={importing}
+        catalogMovies={demoData?.movies ?? activeData.movies}
         staged={stagedFriends}
         onChangeStaged={setStagedFriends}
         onSubmit={handleLaunchBundles}

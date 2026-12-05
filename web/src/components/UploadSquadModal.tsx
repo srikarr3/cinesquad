@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Copy, Download, HelpCircle, Plus, Rss, Trash2, Upload, UserPlus, Users, X } from 'lucide-react'
+import type { MovieDim } from '../types'
 import {
   defaultNameFromFile,
   encodeBundleShareLink,
@@ -16,6 +17,7 @@ export interface StagedFriend {
 interface Props {
   open: boolean
   importing: boolean
+  catalogMovies: MovieDim[]
   staged: StagedFriend[]
   onChangeStaged: (next: StagedFriend[]) => void
   onSubmit: (bundles: UserSnapshotBundle[], includeCritics: boolean) => void
@@ -26,6 +28,7 @@ interface Props {
 export default function UploadSquadModal({
   open,
   importing,
+  catalogMovies,
   staged,
   onChangeStaged,
   onSubmit,
@@ -100,10 +103,10 @@ export default function UploadSquadModal({
   }
 
   const copyShareLink = async (bundle: UserSnapshotBundle) => {
-    const link = encodeBundleShareLink(bundle)
     try {
+      const link = await encodeBundleShareLink(bundle, catalogMovies)
       await navigator.clipboard.writeText(link)
-      onNotify(`Copied ${bundle.name}’s share link! Send it to friends to compare instantly.`)
+      onNotify(`Copied short share link for ${bundle.name}! (${link.length} chars)`)
     } catch {
       onNotify('Clipboard unavailable — use Download Snapshot instead.')
     }

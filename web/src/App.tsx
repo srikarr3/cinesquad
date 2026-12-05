@@ -101,7 +101,7 @@ export default function App() {
       }),
       fetch('./data/pipeline_metrics.json').then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([squad]: [SquadLakehouse, PipelineMetrics | null]) => {
+      .then(async ([squad]: [SquadLakehouse, PipelineMetrics | null]) => {
         setDemoData(squad)
 
         const sharedPred = decodeCustomPredFromHash(window.location.hash)
@@ -113,7 +113,7 @@ export default function App() {
           return
         }
 
-        const sharedBundle = decodeBundleFromHash(window.location.hash)
+        const sharedBundle = await decodeBundleFromHash(window.location.hash, squad.movies)
         if (sharedBundle) {
           const id = `shared-${Date.now()}`
           setStagedFriends([{ id, bundle: sharedBundle }])
@@ -270,7 +270,7 @@ export default function App() {
               onClick={() => {
                 setActiveData(demoData)
                 setStagedFriends([])
-                if (window.location.hash.includes('share=')) {
+                if (window.location.hash.includes('share=') || window.location.hash.includes('s=')) {
                   window.history.replaceState(null, '', window.location.pathname)
                 }
                 showToast('Switched back to Demo Squad.')
@@ -320,6 +320,7 @@ export default function App() {
       <UploadSquadModal
         open={uploadOpen}
         importing={importing}
+        catalogMovies={demoData?.movies ?? activeData.movies}
         staged={stagedFriends}
         onChangeStaged={setStagedFriends}
         onSubmit={handleLaunchBundles}

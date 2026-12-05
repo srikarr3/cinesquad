@@ -301,33 +301,70 @@ export function parseRssXmlToBundle(username: string, xmlText: string): UserSnap
   }
 }
 
-/** Encode a compact taste snapshot (top 65 rated watches) into a URL hash share link. */
-export function encodeBundleShareLink(bundle: UserSnapshotBundle): string {
-  const compact: UserSnapshotBundle = {
-    version: 1,
-    name: bundle.name,
-    source: 'share-link',
-    watches: [...bundle.watches]
-      .sort((a, b) => (b.r ?? 0) - (a.r ?? 0) || b.d.localeCompare(a.d))
-      .slice(0, 65)
-      .map((w) => ({
-        t: w.t,
-        y: w.y,
-        d: w.d,
-        r: w.r,
-        ...(w.rw ? { rw: true } : {}),
-        ...(w.rev ? { rev: w.rev.slice(0, 180) } : {}),
-      })),
-    watchlist: bundle.watchlist.slice(0, 25),
+async function deflateToB64Url(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text)
+  if (typeof CompressionStream !== 'undefined') {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))
+    const buf = await new Response(stream).arrayBuffer()
+    const compressed = new Uint8Array(buf)
+    let bin = ''
+    compressed.forEach((b) => {
+      bin += String.fromCharCode(b)
+    })
+    return 'z' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   }
-  const bytes = new TextEncoder().encode(JSON.stringify(compact))
-  let binary = ''
+  let bin = ''
   bytes.forEach((b) => {
-    binary += String.fromCharCode(b)
+    bin += String.fromCharCode(b)
   })
-  const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return 'r' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function inflateFromB64Url(token: string): Promise<string> {
+  const mode = token[0]
+  const raw = token.slice(1)
+  let b64 = raw.replace(/-/g, '+').replace(/_/g, '/')
+  while (b64.length % 4) b64 += '='
+  const bin = atob(b64)
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0))
+  if (mode === 'z' && typeof DecompressionStream !== 'undefined') {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+    const buf = await new Response(stream).arrayBuffer()
+    return new TextDecoder().decode(buf)
+  }
+  return new TextDecoder().decode(bytes)
+}
+
+/** Encode a compact taste snapshot using catalog-index packing + deflate-raw into a short #s= URL. */
+export async function encodeBundleShareLink(
+  bundle: UserSnapshotBundle,
+  catalogMovies: MovieDim[] = [],
+): Promise<string> {
+  const idxByKey = new Map<string, number>()
+  catalogMovies.forEach((m, idx) => idxByKey.set(`${normalizeTitle(m.title)}__${m.year}`, idx))
+
+  const topWatches = [...bundle.watches]
+    .filter((w) => w.r !== null)
+    .sort((a, b) => (b.r ?? 0) - (a.r ?? 0) || b.d.localeCompare(a.d))
+    .slice(0, 45)
+
+  const matchedPairs: [number, number][] = []
+  const extraTuples: [string, number, number][] = []
+
+  topWatches.forEach((w) => {
+    const r2 = Math.round((w.r ?? 0) * 2)
+    const idx = idxByKey.get(`${normalizeTitle(w.t)}__${w.y}`)
+    if (idx !== undefined) {
+      matchedPairs.push([idx, r2])
+    } else if (extraTuples.length < 15) {
+      extraTuples.push([w.t.slice(0, 40), w.y, r2])
+    }
+  })
+
+  const payload = [bundle.name.slice(0, 24), matchedPairs, extraTuples]
+  const token = await deflateToB64Url(JSON.stringify(payload))
   const baseUrl = window.location.href.split('#')[0].split('?')[0]
-  return `${baseUrl}#share=${b64}`
+  return `${baseUrl}#s=${token}`
 }
 
 export interface ShareablePredPayload {
@@ -338,18 +375,40 @@ export interface ShareablePredPayload {
   side: 'YES' | 'NO'
 }
 
+/** Short, human-readable shareable custom prediction URL (#p=Name~50~Y~Question). */
 export function encodeCustomPredLink(pred: ShareablePredPayload): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(pred))
-  let binary = ''
-  bytes.forEach((b) => {
-    binary += String.fromCharCode(b)
-  })
-  const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const by = encodeURIComponent(pred.by.trim().slice(0, 24) || 'Friend')
+  const side = pred.side === 'NO' ? 'N' : 'Y'
+  const q = encodeURIComponent(pred.q.trim().slice(0, 120)).replace(/%20/g, '+')
   const baseUrl = window.location.href.split('#')[0].split('?')[0]
-  return `${baseUrl}#pred=${b64}`
+  return `${baseUrl}#p=${by}~${pred.stake}~${side}~${q}`
 }
 
 export function decodeCustomPredFromHash(hash: string): ShareablePredPayload | null {
+  const shortMatch = hash.match(/p=([^&#]+)/)
+  if (shortMatch) {
+    try {
+      const parts = shortMatch[1].split('~')
+      if (parts.length >= 4) {
+        const by = decodeURIComponent(parts[0].replace(/\+/g, ' ')).trim() || 'A friend'
+        const stake = Number.parseInt(parts[1], 10)
+        const side = parts[2] === 'N' ? 'NO' : 'YES'
+        const q = decodeURIComponent(parts.slice(3).join('~').replace(/\+/g, ' ')).trim()
+        if (q) {
+          return {
+            v: 1,
+            q: q.slice(0, 140),
+            by: by.slice(0, 40),
+            stake: Number.isFinite(stake) && stake >= 10 ? stake : 50,
+            side,
+          }
+        }
+      }
+    } catch {
+      // Fall through to legacy format
+    }
+  }
+
   const m = hash.match(/pred=([A-Za-z0-9\-_]+)/)
   if (!m) return null
   try {
@@ -371,7 +430,41 @@ export function decodeCustomPredFromHash(hash: string): ShareablePredPayload | n
   }
 }
 
-export function decodeBundleFromHash(hash: string): UserSnapshotBundle | null {
+export async function decodeBundleFromHash(
+  hash: string,
+  catalogMovies: MovieDim[] = [],
+): Promise<UserSnapshotBundle | null> {
+  const shortMatch = hash.match(/s=([A-Za-z0-9\-_]+)/)
+  if (shortMatch) {
+    try {
+      const json = await inflateFromB64Url(shortMatch[1])
+      const [name, matchedPairs, extraTuples] = JSON.parse(json) as [
+        string,
+        [number, number][],
+        [string, number, number][],
+      ]
+      const watches: CompactWatch[] = []
+      ;(matchedPairs || []).forEach(([idx, r2]) => {
+        const m = catalogMovies[idx]
+        if (m) {
+          watches.push({ t: m.title, y: m.year, d: '2026-01-01', r: r2 / 2 })
+        }
+      })
+      ;(extraTuples || []).forEach(([t, y, r2]) => {
+        watches.push({ t, y, d: '2026-01-01', r: r2 / 2 })
+      })
+      return {
+        version: 1,
+        name: name || 'Friend',
+        source: 'share-link',
+        watches,
+        watchlist: [],
+      }
+    } catch {
+      return null
+    }
+  }
+
   const m = hash.match(/share=([A-Za-z0-9\-_]+)/)
   if (!m) return null
   try {
