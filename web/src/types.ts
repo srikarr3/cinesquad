@@ -71,6 +71,7 @@ export interface MovieNightPick {
   country: string
   runtime_min: number
   global_rating: number
+  letterboxd_rating?: number
   tagline: string
   accent_hex: string
   watchlist_users: string[]
@@ -99,6 +100,7 @@ export interface WatchEntry {
   country: string
   runtime_min: number
   global_rating: number
+  letterboxd_rating?: number
   tagline: string
   accent_hex: string
   watched_date: string
@@ -124,6 +126,7 @@ export interface MovieDim {
   country: string
   runtime_min: number
   global_rating: number
+  letterboxd_rating?: number
   tagline: string
   accent_hex: string
 }
@@ -137,6 +140,7 @@ export interface GuessRatingRound {
   genres: string
   runtime_min: number
   global_rating: number
+  letterboxd_rating?: number
   tagline: string
   accent_hex: string
   actual_rating: number
@@ -169,9 +173,12 @@ export interface SoloImdbSummary {
   user_id: string
   matched_count: number
   agreement_pct: number
+  letterboxd_agreement_pct?: number
   avg_user_rating: number
   avg_imdb_rating: number
+  avg_letterboxd_rating?: number
   splits: SoloImdbSplit[]
+  letterboxd_splits?: SoloImdbSplit[]
 }
 
 export interface SquadLakehouse {

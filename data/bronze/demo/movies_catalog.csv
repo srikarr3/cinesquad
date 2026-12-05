@@ -1,86 +1,153 @@
-Title,Year,Director,Genres,Country,RuntimeMin,GlobalRating,Tagline,AccentHex
-In the Mood for Love,2000,Wong Kar-wai,"Drama,Romance",Hong Kong,98,4.4,"Feel the heat, keep the secret.",#e11d48
-Chungking Express,1994,Wong Kar-wai,"Romance,Comedy,Drama",Hong Kong,102,4.3,What a difference a day makes.,#f59e0b
-Parasite,2019,Bong Joon-ho,"Thriller,Drama,Comedy",South Korea,132,4.6,Act like you own the place.,#10b981
-Memories of Murder,2003,Bong Joon-ho,"Crime,Thriller,Drama",South Korea,131,4.5,Based on a true unsolved mystery.,#64748b
-Arrival,2016,Denis Villeneuve,"Sci-Fi,Drama",USA,116,4.3,Why are they here?,#0ea5e9
-Blade Runner 2049,2017,Denis Villeneuve,"Sci-Fi,Thriller",USA,164,4.2,More human than human.,#f97316
-Dune: Part Two,2024,Denis Villeneuve,"Sci-Fi,Adventure",USA,166,4.4,Long live the fighters.,#eab308
-Interstellar,2014,Christopher Nolan,"Sci-Fi,Adventure,Drama",USA,169,4.4,Mankind was born on Earth.,#3b82f6
-Oppenheimer,2023,Christopher Nolan,"Drama,History",USA,180,4.2,The world forever changes.,#ea580c
-Tenet,2020,Christopher Nolan,"Action,Sci-Fi,Thriller",USA,150,3.4,Time runs out.,#06b6d4
-Past Lives,2023,Celine Song,"Drama,Romance",USA,106,4.2,Inyeon across lifetimes.,#8b5cf6
-Aftersun,2022,Charlotte Wells,Drama,UK,102,4.4,Memory is a fragile Polaroid.,#f43f5e
-Whiplash,2014,Damien Chazelle,"Drama,Music",USA,106,4.5,The road to greatness hurts.,#f59e0b
-La La Land,2016,Damien Chazelle,"Romance,Music,Drama",USA,128,4.1,Here's to the fools who dream.,#a855f7
-Spirited Away,2001,Hayao Miyazaki,"Animation,Fantasy",Japan,125,4.6,Don't look back.,#14b8a6
-Princess Mononoke,1997,Hayao Miyazaki,"Animation,Adventure,Fantasy",Japan,134,4.5,See with eyes unclouded by hate.,#22c55e
-Oldboy,2003,Park Chan-wook,"Thriller,Mystery,Action",South Korea,120,4.4,"15 years of imprisonment, 5 days of vengeance.",#dc2626
-Decision to Leave,2022,Park Chan-wook,"Mystery,Romance,Thriller",South Korea,138,4.1,A detective falls for his prime suspect.,#0284c7
-Portrait of a Lady on Fire,2019,Celine Sciamma,"Drama,Romance",France,122,4.5,Do not regret. Remember.,#fb7185
-Before Sunrise,1995,Richard Linklater,"Romance,Drama",USA,101,4.3,One night in Vienna.,#f59e0b
-Get Out,2017,Jordan Peele,"Horror,Thriller,Mystery",USA,104,4.2,Just because you're invited doesn't mean you're welcome.,#ef4444
-Nope,2022,Jordan Peele,"Horror,Sci-Fi,Mystery",USA,130,3.8,What's a bad miracle?,#6366f1
-Hereditary,2018,Ari Aster,"Horror,Mystery,Drama",USA,127,4.1,Every family tree hides a secret.,#991b1b
-Midsommar,2019,Ari Aster,"Horror,Drama,Mystery",USA,148,3.9,Let the festivities begin.,#facc15
-Lady Bird,2017,Greta Gerwig,"Comedy,Drama",USA,94,4.0,Fly away home.,#ec4899
-Barbie,2023,Greta Gerwig,"Comedy,Fantasy",USA,114,3.8,She's everything. He's just Ken.,#f472b6
-Everything Everywhere All at Once,2022,Daniel Kwan,"Sci-Fi,Action,Comedy",USA,139,4.3,Nothing matters. Everything matters.,#8b5cf6
-Spider-Man: Across the Spider-Verse,2023,Joaquim Dos Santos,"Animation,Action,Sci-Fi",USA,140,4.5,One person can't change the universe.,#e11d48
-The Batman,2022,Matt Reeves,"Action,Crime,Thriller",USA,176,4.0,Vengeance in the rain.,#b91c1c
-Mad Max: Fury Road,2015,George Miller,"Action,Sci-Fi,Adventure",Australia,120,4.3,What a lovely day.,#ea580c
-RRR,2022,S. S. Rajamouli,"Action,Drama",India,187,4.2,"Rise, Roar, Revolt.",#f97316
-Andhadhun,2018,Sriram Raghavan,"Thriller,Comedy,Crime",India,139,4.1,What did the blind pianist see?,#eab308
-Tumbbad,2018,Rahi Anil Barve,"Horror,Fantasy,Drama",India,104,4.1,Greed never sleeps.,#b45309
-The Lunchbox,2013,Ritesh Batra,"Drama,Romance",India,104,4.0,Sometimes the wrong train takes you to the right station.,#10b981
-Drive My Car,2021,Ryusuke Hamaguchi,Drama,Japan,179,4.2,Grief on an endless highway.,#dc2626
-Perfect Days,2023,Wim Wenders,Drama,Japan,124,4.3,Sunlight through the leaves.,#22c55e
-Your Name.,2016,Makoto Shinkai,"Animation,Romance,Fantasy",Japan,106,4.2,Searching across time.,#38bdf8
-A Separation,2011,Asghar Farhadi,"Drama,Mystery",Iran,123,4.4,Every truth has two sides.,#64748b
-Anatomy of a Fall,2023,Justine Triet,"Thriller,Drama,Mystery",France,151,4.2,Did she push him?,#0ea5e9
-La Haine,1995,Mathieu Kassovitz,"Drama,Crime",France,98,4.4,"So far, so good.",#94a3b8
-Eternal Sunshine of the Spotless Mind,2004,Michel Gondry,"Romance,Sci-Fi,Drama",USA,108,4.3,Blessed are the forgetful.,#3b82f6
-Moonlight,2016,Barry Jenkins,Drama,USA,111,4.3,"In moonlight, black boys look blue.",#6366f1
-The Social Network,2010,David Fincher,"Drama,History",USA,120,4.1,You don't get to 500 million friends without making a few enemies.,#1d4ed8
-Gone Girl,2014,David Fincher,"Thriller,Mystery,Drama",USA,149,4.1,You don't know what you've got till it's gone.,#475569
-Zodiac,2007,David Fincher,"Crime,Mystery,Thriller",USA,157,4.2,There's more than one way to lose your life to a killer.,#ca8a04
-The Holdovers,2023,Alexander Payne,"Comedy,Drama",USA,133,4.2,Three lonely souls at Christmas.,#16a34a
-Challengers,2024,Luca Guadagnino,"Drama,Romance,Sport",USA,131,3.9,Her game. Their rules.,#84cc16
-Talk to Me,2022,Danny Philippou,"Horror,Thriller",Australia,95,3.7,Let me in.,#a855f7
-Saltburn,2023,Emerald Fennell,"Thriller,Drama,Comedy",UK,131,3.4,We're all about to lose our minds.,#be123c
-The Menu,2022,Mark Mylod,"Thriller,Comedy,Horror",USA,107,3.7,Painstakingly prepared.,#eab308
-Poor Things,2023,Yorgos Lanthimos,"Sci-Fi,Comedy,Drama",UK,141,4.0,She is discovering the world.,#06b6d4
-Knives Out,2019,Rian Johnson,"Mystery,Comedy,Crime",USA,130,4.1,"Hell, any of them could have done it.",#d97706
-The Banshees of Inisherin,2022,Martin McDonagh,"Drama,Comedy",Ireland,114,4.1,Everything was fine yesterday.,#15803d
-2001: A Space Odyssey,1968,Stanley Kubrick,"Sci-Fi,Mystery",UK,149,4.3,An epic drama of adventure and exploration.,#334155
-Singin' in the Rain,1952,Gene Kelly,"Comedy,Music,Romance",USA,103,4.3,What a glorious feeling!,#eab308
-The Godfather,1972,Francis Ford Coppola,"Crime,Drama",USA,175,4.6,An offer you can't refuse.,#D9541E
-Pulp Fiction,1994,Quentin Tarantino,"Crime,Drama",USA,154,4.4,Just because you are a character doesn't mean you have character.,#D9541E
-The Dark Knight,2008,Christopher Nolan,"Action,Crime,Drama",USA,152,4.5,Why so serious?,#111111
-Inception,2010,Christopher Nolan,"Action,Sci-Fi,Thriller",USA,148,4.2,Your mind is the scene of the crime.,#D9541E
-Fight Club,1999,David Fincher,"Drama,Thriller",USA,139,4.3,Mischief. Mayhem. Soap.,#D9541E
-Goodfellas,1990,Martin Scorsese,"Crime,Drama",USA,145,4.5,Three decades of life in the mafia.,#111111
-The Shawshank Redemption,1994,Frank Darabont,Drama,USA,142,4.6,Fear can hold you prisoner. Hope can set you free.,#D9541E
-Se7en,1995,David Fincher,"Crime,Mystery,Thriller",USA,127,4.3,Seven deadly sins. Seven ways to die.,#111111
-Memento,2000,Christopher Nolan,"Mystery,Thriller",USA,113,4.2,Some memories are best forgotten.,#D9541E
-The Truman Show,1998,Peter Weir,"Comedy,Drama,Sci-Fi",USA,103,4.3,On the air. Unaware.,#D9541E
-12 Angry Men,1957,Sidney Lumet,"Drama,Crime",USA,96,4.6,Life is in their hands. Death is on their minds.,#111111
-The Shining,1980,Stanley Kubrick,"Horror,Mystery",USA,146,4.3,All work and no play makes Jack a dull boy.,#D9541E
-No Country for Old Men,2007,Joel Coen,"Crime,Drama,Thriller",USA,122,4.4,There are no clean getaways.,#111111
-There Will Be Blood,2007,Paul Thomas Anderson,Drama,USA,158,4.4,There will be greed.,#D9541E
-Taxi Driver,1976,Martin Scorsese,"Crime,Drama",USA,114,4.3,"On every street in every city, there's a nobody who dreams of being a somebody.",#111111
-Spider-Man: Into the Spider-Verse,2018,Bob Persichetti,"Animation,Action,Adventure",USA,117,4.5,More than one wears the mask.,#D9541E
-Coco,2017,Lee Unkrich,"Animation,Family,Music",USA,105,4.2,The celebration of a lifetime.,#D9541E
-WALL-E,2008,Andrew Stanton,"Animation,Sci-Fi,Family",USA,98,4.3,"After 700 years of doing what he was built for, he'll discover what he was meant for.",#111111
-The Grand Budapest Hotel,2014,Wes Anderson,"Comedy,Drama",USA,99,4.2,A perfect holiday without leaving home.,#D9541E
-Nightcrawler,2014,Dan Gilroy,"Crime,Drama,Thriller",USA,117,4.0,The city shines brightest at night.,#111111
-Prisoners,2013,Denis Villeneuve,"Crime,Drama,Mystery",USA,153,4.1,Every moment matters.,#111111
-Sicario,2015,Denis Villeneuve,"Action,Crime,Thriller",USA,121,4.1,Nothing will make sense to your American ears.,#D9541E
-Uncut Gems,2019,Josh Safdie,"Crime,Drama,Thriller",USA,135,4.0,This is how I win.,#D9541E
-Amélie,2001,Jean-Pierre Jeunet,"Comedy,Romance",France,122,4.2,She'll change your life.,#D9541E
-City of God,2002,Fernando Meirelles,"Crime,Drama",Brazil,130,4.5,"If you run, the beast catches you; if you stay, the beast eats you.",#111111
-Cinema Paradiso,1988,Giuseppe Tornatore,"Drama,Romance",Italy,155,4.4,"A celebration of youth, friendship, and the everlasting magic of the movies.",#D9541E
-Grave of the Fireflies,1988,Isao Takahata,"Animation,Drama",Japan,89,4.5,4 September 1945. That was the night I died.,#111111
-3 Idiots,2009,Rajkumar Hirani,"Comedy,Drama",India,170,4.2,"Don't chase success, chase excellence.",#D9541E
-Dil Chahta Hai,2001,Farhan Akhtar,"Comedy,Drama,Romance",India,183,4.1,"Three friends, one unforgettable summer.",#D9541E
-Dune,2021,Denis Villeneuve,"Sci-Fi,Adventure",USA,155,4.0,"Beyond fear, destiny awaits.",#D9541E
+Title,Year,Director,Genres,Country,RuntimeMin,GlobalRating,LetterboxdRating,Tagline,AccentHex
+In the Mood for Love,2000,Wong Kar-wai,"Drama,Romance",Hong Kong,98,4.4,4.6,"Feel the heat, keep the secret.",#e11d48
+Chungking Express,1994,Wong Kar-wai,"Romance,Comedy,Drama",Hong Kong,102,4.3,4.5,What a difference a day makes.,#f59e0b
+Parasite,2019,Bong Joon-ho,"Thriller,Drama,Comedy",South Korea,132,4.6,4.8,Act like you own the place.,#10b981
+Memories of Murder,2003,Bong Joon-ho,"Crime,Thriller,Drama",South Korea,131,4.5,4.7,Based on a true unsolved mystery.,#64748b
+Arrival,2016,Denis Villeneuve,"Sci-Fi,Drama",USA,116,4.3,4.35,Why are they here?,#0ea5e9
+Blade Runner 2049,2017,Denis Villeneuve,"Sci-Fi,Thriller",USA,164,4.2,4.25,More human than human.,#f97316
+Dune: Part Two,2024,Denis Villeneuve,"Sci-Fi,Adventure",USA,166,4.4,4.45,Long live the fighters.,#eab308
+Interstellar,2014,Christopher Nolan,"Sci-Fi,Adventure,Drama",USA,169,4.4,4.45,Mankind was born on Earth.,#3b82f6
+Oppenheimer,2023,Christopher Nolan,"Drama,History",USA,180,4.2,4.25,The world forever changes.,#ea580c
+Tenet,2020,Christopher Nolan,"Action,Sci-Fi,Thriller",USA,150,3.4,3.45,Time runs out.,#06b6d4
+Past Lives,2023,Celine Song,"Drama,Romance",USA,106,4.2,4.4,Inyeon across lifetimes.,#8b5cf6
+Aftersun,2022,Charlotte Wells,Drama,UK,102,4.4,4.45,Memory is a fragile Polaroid.,#f43f5e
+Whiplash,2014,Damien Chazelle,"Drama,Music",USA,106,4.5,4.55,The road to greatness hurts.,#f59e0b
+La La Land,2016,Damien Chazelle,"Romance,Music,Drama",USA,128,4.1,4.3,Here's to the fools who dream.,#a855f7
+Spirited Away,2001,Hayao Miyazaki,"Animation,Fantasy",Japan,125,4.6,4.8,Don't look back.,#14b8a6
+Princess Mononoke,1997,Hayao Miyazaki,"Animation,Adventure,Fantasy",Japan,134,4.5,4.7,See with eyes unclouded by hate.,#22c55e
+Oldboy,2003,Park Chan-wook,"Thriller,Mystery,Action",South Korea,120,4.4,4.6,"15 years of imprisonment, 5 days of vengeance.",#dc2626
+Decision to Leave,2022,Park Chan-wook,"Mystery,Romance,Thriller",South Korea,138,4.1,4.3,A detective falls for his prime suspect.,#0284c7
+Portrait of a Lady on Fire,2019,Celine Sciamma,"Drama,Romance",France,122,4.5,4.7,Do not regret. Remember.,#fb7185
+Before Sunrise,1995,Richard Linklater,"Romance,Drama",USA,101,4.3,4.5,One night in Vienna.,#f59e0b
+Get Out,2017,Jordan Peele,"Horror,Thriller,Mystery",USA,104,4.2,4.25,Just because you're invited doesn't mean you're welcome.,#ef4444
+Nope,2022,Jordan Peele,"Horror,Sci-Fi,Mystery",USA,130,3.8,3.85,What's a bad miracle?,#6366f1
+Hereditary,2018,Ari Aster,"Horror,Mystery,Drama",USA,127,4.1,4.15,Every family tree hides a secret.,#991b1b
+Midsommar,2019,Ari Aster,"Horror,Drama,Mystery",USA,148,3.9,3.95,Let the festivities begin.,#facc15
+Lady Bird,2017,Greta Gerwig,"Comedy,Drama",USA,94,4.0,4.05,Fly away home.,#ec4899
+Barbie,2023,Greta Gerwig,"Comedy,Fantasy",USA,114,3.8,3.85,She's everything. He's just Ken.,#f472b6
+Everything Everywhere All at Once,2022,Daniel Kwan,"Sci-Fi,Action,Comedy",USA,139,4.3,4.35,Nothing matters. Everything matters.,#8b5cf6
+Spider-Man: Across the Spider-Verse,2023,Joaquim Dos Santos,"Animation,Action,Sci-Fi",USA,140,4.5,4.7,One person can't change the universe.,#e11d48
+The Batman,2022,Matt Reeves,"Action,Crime,Thriller",USA,176,4.0,4.05,Vengeance in the rain.,#b91c1c
+Mad Max: Fury Road,2015,George Miller,"Action,Sci-Fi,Adventure",Australia,120,4.3,4.5,What a lovely day.,#ea580c
+RRR,2022,S. S. Rajamouli,"Action,Drama",India,187,4.2,4.4,"Rise, Roar, Revolt.",#f97316
+Andhadhun,2018,Sriram Raghavan,"Thriller,Comedy,Crime",India,139,4.1,4.3,What did the blind pianist see?,#eab308
+Tumbbad,2018,Rahi Anil Barve,"Horror,Fantasy,Drama",India,104,4.1,4.3,Greed never sleeps.,#b45309
+The Lunchbox,2013,Ritesh Batra,"Drama,Romance",India,104,4.0,4.2,Sometimes the wrong train takes you to the right station.,#10b981
+Drive My Car,2021,Ryusuke Hamaguchi,Drama,Japan,179,4.2,4.4,Grief on an endless highway.,#dc2626
+Perfect Days,2023,Wim Wenders,Drama,Japan,124,4.3,4.5,Sunlight through the leaves.,#22c55e
+Your Name.,2016,Makoto Shinkai,"Animation,Romance,Fantasy",Japan,106,4.2,4.4,Searching across time.,#38bdf8
+A Separation,2011,Asghar Farhadi,"Drama,Mystery",Iran,123,4.4,4.6,Every truth has two sides.,#64748b
+Anatomy of a Fall,2023,Justine Triet,"Thriller,Drama,Mystery",France,151,4.2,4.4,Did she push him?,#0ea5e9
+La Haine,1995,Mathieu Kassovitz,"Drama,Crime",France,98,4.4,4.6,"So far, so good.",#94a3b8
+Eternal Sunshine of the Spotless Mind,2004,Michel Gondry,"Romance,Sci-Fi,Drama",USA,108,4.3,4.5,Blessed are the forgetful.,#3b82f6
+Moonlight,2016,Barry Jenkins,Drama,USA,111,4.3,4.35,"In moonlight, black boys look blue.",#6366f1
+The Social Network,2010,David Fincher,"Drama,History",USA,120,4.1,4.15,You don't get to 500 million friends without making a few enemies.,#1d4ed8
+Gone Girl,2014,David Fincher,"Thriller,Mystery,Drama",USA,149,4.1,4.15,You don't know what you've got till it's gone.,#475569
+Zodiac,2007,David Fincher,"Crime,Mystery,Thriller",USA,157,4.2,4.25,There's more than one way to lose your life to a killer.,#ca8a04
+The Holdovers,2023,Alexander Payne,"Comedy,Drama",USA,133,4.2,4.25,Three lonely souls at Christmas.,#16a34a
+Challengers,2024,Luca Guadagnino,"Drama,Romance,Sport",USA,131,3.9,4.1,Her game. Their rules.,#84cc16
+Talk to Me,2022,Danny Philippou,"Horror,Thriller",Australia,95,3.7,3.9,Let me in.,#a855f7
+Saltburn,2023,Emerald Fennell,"Thriller,Drama,Comedy",UK,131,3.4,3.45,We're all about to lose our minds.,#be123c
+The Menu,2022,Mark Mylod,"Thriller,Comedy,Horror",USA,107,3.7,3.75,Painstakingly prepared.,#eab308
+Poor Things,2023,Yorgos Lanthimos,"Sci-Fi,Comedy,Drama",UK,141,4.0,4.05,She is discovering the world.,#06b6d4
+Knives Out,2019,Rian Johnson,"Mystery,Comedy,Crime",USA,130,4.1,4.15,"Hell, any of them could have done it.",#d97706
+The Banshees of Inisherin,2022,Martin McDonagh,"Drama,Comedy",Ireland,114,4.1,4.3,Everything was fine yesterday.,#15803d
+2001: A Space Odyssey,1968,Stanley Kubrick,"Sci-Fi,Mystery",UK,149,4.3,4.35,An epic drama of adventure and exploration.,#334155
+Singin' in the Rain,1952,Gene Kelly,"Comedy,Music,Romance",USA,103,4.3,4.5,What a glorious feeling!,#eab308
+The Godfather,1972,Francis Ford Coppola,"Crime,Drama",USA,175,4.6,4.65,An offer you can't refuse.,#D9541E
+Pulp Fiction,1994,Quentin Tarantino,"Crime,Drama",USA,154,4.4,4.45,Just because you are a character doesn't mean you have character.,#D9541E
+The Dark Knight,2008,Christopher Nolan,"Action,Crime,Drama",USA,152,4.5,4.4,Why so serious?,#111111
+Inception,2010,Christopher Nolan,"Action,Sci-Fi,Thriller",USA,148,4.2,4.1,Your mind is the scene of the crime.,#D9541E
+Fight Club,1999,David Fincher,"Drama,Thriller",USA,139,4.3,4.35,Mischief. Mayhem. Soap.,#D9541E
+Goodfellas,1990,Martin Scorsese,"Crime,Drama",USA,145,4.5,4.55,Three decades of life in the mafia.,#111111
+The Shawshank Redemption,1994,Frank Darabont,Drama,USA,142,4.6,4.65,Fear can hold you prisoner. Hope can set you free.,#D9541E
+Se7en,1995,David Fincher,"Crime,Mystery,Thriller",USA,127,4.3,4.35,Seven deadly sins. Seven ways to die.,#111111
+Memento,2000,Christopher Nolan,"Mystery,Thriller",USA,113,4.2,4.25,Some memories are best forgotten.,#D9541E
+The Truman Show,1998,Peter Weir,"Comedy,Drama,Sci-Fi",USA,103,4.3,4.35,On the air. Unaware.,#D9541E
+12 Angry Men,1957,Sidney Lumet,"Drama,Crime",USA,96,4.6,4.65,Life is in their hands. Death is on their minds.,#111111
+The Shining,1980,Stanley Kubrick,"Horror,Mystery",USA,146,4.3,4.35,All work and no play makes Jack a dull boy.,#D9541E
+No Country for Old Men,2007,Joel Coen,"Crime,Drama,Thriller",USA,122,4.4,4.45,There are no clean getaways.,#111111
+There Will Be Blood,2007,Paul Thomas Anderson,Drama,USA,158,4.4,4.45,There will be greed.,#D9541E
+Taxi Driver,1976,Martin Scorsese,"Crime,Drama",USA,114,4.3,4.35,"On every street in every city, there's a nobody who dreams of being a somebody.",#111111
+Spider-Man: Into the Spider-Verse,2018,Bob Persichetti,"Animation,Action,Adventure",USA,117,4.5,4.7,More than one wears the mask.,#D9541E
+Coco,2017,Lee Unkrich,"Animation,Family,Music",USA,105,4.2,4.4,The celebration of a lifetime.,#D9541E
+WALL-E,2008,Andrew Stanton,"Animation,Sci-Fi,Family",USA,98,4.3,4.5,"After 700 years of doing what he was built for, he'll discover what he was meant for.",#111111
+The Grand Budapest Hotel,2014,Wes Anderson,"Comedy,Drama",USA,99,4.2,4.25,A perfect holiday without leaving home.,#D9541E
+Nightcrawler,2014,Dan Gilroy,"Crime,Drama,Thriller",USA,117,4.0,4.05,The city shines brightest at night.,#111111
+Prisoners,2013,Denis Villeneuve,"Crime,Drama,Mystery",USA,153,4.1,4.15,Every moment matters.,#111111
+Sicario,2015,Denis Villeneuve,"Action,Crime,Thriller",USA,121,4.1,4.15,Nothing will make sense to your American ears.,#D9541E
+Uncut Gems,2019,Josh Safdie,"Crime,Drama,Thriller",USA,135,4.0,4.05,This is how I win.,#D9541E
+Amélie,2001,Jean-Pierre Jeunet,"Comedy,Romance",France,122,4.2,4.4,She'll change your life.,#D9541E
+City of God,2002,Fernando Meirelles,"Crime,Drama",Brazil,130,4.5,4.7,"If you run, the beast catches you; if you stay, the beast eats you.",#111111
+Cinema Paradiso,1988,Giuseppe Tornatore,"Drama,Romance",Italy,155,4.4,4.6,"A celebration of youth, friendship, and the everlasting magic of the movies.",#D9541E
+Grave of the Fireflies,1988,Isao Takahata,"Animation,Drama",Japan,89,4.5,4.7,4 September 1945. That was the night I died.,#111111
+3 Idiots,2009,Rajkumar Hirani,"Comedy,Drama",India,170,4.2,4.4,"Don't chase success, chase excellence.",#D9541E
+Dil Chahta Hai,2001,Farhan Akhtar,"Comedy,Drama,Romance",India,183,4.1,4.3,"Three friends, one unforgettable summer.",#D9541E
+Dune,2021,Denis Villeneuve,"Sci-Fi,Adventure",USA,155,4.0,4.05,"Beyond fear, destiny awaits.",#D9541E
+The Godfather Part II,1974,Francis Ford Coppola,"Crime,Drama",USA,202,4.5,4.55,All the power on earth can't change destiny.,#111111
+The Matrix,1999,Lana Wachowski,"Action,Sci-Fi",USA,136,4.3,4.2,Welcome to the Real World.,#111111
+Forrest Gump,1994,Robert Zemeckis,"Drama,Romance",USA,142,4.4,4.6,Life is like a box of chocolates.,#D9541E
+Good Will Hunting,1997,Gus Van Sant,"Drama,Romance",USA,126,4.2,4.4,"Some people can never believe in themselves, until someone believes in them.",#D9541E
+Schindler's List,1993,Steven Spielberg,"Drama,History",USA,195,4.5,4.55,"Whoever saves one life, saves the world entire.",#111111
+The Lord of the Rings: The Fellowship of the Ring,2001,Peter Jackson,"Adventure,Fantasy,Action",New Zealand,178,4.4,4.6,One ring to rule them all.,#D9541E
+The Lord of the Rings: The Return of the King,2003,Peter Jackson,"Adventure,Fantasy,Action",New Zealand,201,4.5,4.7,The eye of the enemy is moving.,#111111
+The Silence of the Lambs,1991,Jonathan Demme,"Crime,Drama,Thriller",USA,118,4.3,4.35,To enter the mind of a killer she must challenge the mind of a madman.,#111111
+Alien,1979,Ridley Scott,"Horror,Sci-Fi",UK,117,4.3,4.35,In space no one can hear you scream.,#111111
+The Thing,1982,John Carpenter,"Horror,Mystery,Sci-Fi",USA,109,4.2,4.25,Man is the warmest place to hide.,#D9541E
+Blade Runner,1982,Ridley Scott,"Sci-Fi,Drama,Thriller",USA,117,4.1,4.15,Man has made his match... now it's his problem.,#111111
+Psycho,1960,Alfred Hitchcock,"Horror,Mystery,Thriller",USA,109,4.3,4.35,The master of suspense moves his cameras into the icy blackness of the unexplored!,#111111
+Rear Window,1954,Alfred Hitchcock,"Mystery,Thriller",USA,112,4.3,4.35,It only takes one witness to spoil the perfect crime.,#D9541E
+Vertigo,1958,Alfred Hitchcock,"Mystery,Romance,Thriller",USA,128,4.2,4.4,Alfred Hitchcock engulfs you in a whirlpool of terror and tension!,#D9541E
+Seven Samurai,1954,Akira Kurosawa,"Action,Drama",Japan,207,4.4,4.6,The mighty warriors who became the seven national heroes of a small town.,#111111
+Harakiri,1962,Masaki Kobayashi,"Action,Drama,History",Japan,133,4.4,4.6,The world has never understood the honor of the Samurai.,#111111
+Come and See,1985,Elem Klimov,"Drama,War",USSR,142,4.4,4.6,The journey through hell.,#111111
+Fallen Angels,1995,Wong Kar-wai,"Crime,Drama,Romance",Hong Kong,99,4.1,4.3,Who will be the last one I kiss tonight?,#D9541E
+Happy Together,1997,Wong Kar-wai,"Drama,Romance",Hong Kong,96,4.1,4.3,Let's start over.,#D9541E
+Incendies,2010,Denis Villeneuve,"Drama,Mystery,War",Canada,131,4.2,4.4,The search began at the opening of their mother's will.,#111111
+The Prestige,2006,Christopher Nolan,"Drama,Mystery,Sci-Fi",USA,130,4.3,4.35,Are you watching closely?,#111111
+Shutter Island,2010,Martin Scorsese,"Mystery,Thriller",USA,138,4.1,4.15,Some places never let you go.,#111111
+The Wolf of Wall Street,2013,Martin Scorsese,"Crime,Drama,Comedy",USA,180,4.1,4.15,Earn. Spend. Party.,#D9541E
+Heat,1995,Michael Mann,"Action,Crime,Drama",USA,170,4.2,4.1,A Los Angeles crime saga.,#111111
+Drive,2011,Nicolas Winding Refn,"Drama,Thriller,Crime",USA,100,3.9,3.95,There are no clean getaways.,#D9541E
+Mulholland Drive,2001,David Lynch,"Thriller,Drama,Mystery",USA,147,4.1,4.15,An actress longing to be great. A search for love and identity.,#111111
+Lost in Translation,2003,Sofia Coppola,"Drama,Romance",USA,102,3.9,4.1,Everyone wants to be found.,#D9541E
+Before Sunset,2004,Richard Linklater,"Drama,Romance",USA,80,4.2,4.4,What if you had a second chance with the one that got away?,#D9541E
+Before Midnight,2013,Richard Linklater,"Drama,Romance",USA,109,4.0,4.2,Everything's better in Greece.,#D9541E
+Her,2013,Spike Jonze,"Romance,Sci-Fi,Drama",USA,126,4.1,4.3,A Spike Jonze love story.,#D9541E
+Ex Machina,2014,Alex Garland,"Drama,Sci-Fi,Thriller",UK,108,3.9,3.95,There is nothing more human than the will to survive.,#111111
+Little Women,2019,Greta Gerwig,"Drama,Romance",USA,135,4.1,4.3,Own your story.,#D9541E
+Marriage Story,2019,Noah Baumbach,Drama,USA,137,4.0,4.05,"Where there's a love, there's a way.",#111111
+Manchester by the Sea,2016,Kenneth Lonergan,Drama,USA,137,4.0,4.05,A story of family and memory.,#111111
+Call Me by Your Name,2017,Luca Guadagnino,"Romance,Drama",Italy,132,4.0,4.2,Is it better to speak or to die?,#D9541E
+The Witch,2015,Robert Eggers,"Drama,Horror,Mystery",USA,92,3.8,3.85,A New-England folktale.,#111111
+The Lighthouse,2019,Robert Eggers,"Drama,Fantasy,Horror",USA,109,3.9,3.95,There is enchantment in the light.,#111111
+Jaws,1975,Steven Spielberg,"Adventure,Thriller",USA,124,4.1,4.15,Don't go in the water.,#111111
+Jurassic Park,1993,Steven Spielberg,"Adventure,Sci-Fi,Thriller",USA,127,4.1,4.15,An adventure 65 million years in the making.,#D9541E
+Back to the Future,1985,Robert Zemeckis,"Adventure,Comedy,Sci-Fi",USA,116,4.3,4.35,He's the only kid ever to get into trouble before he was born.,#D9541E
+Gladiator,2000,Ridley Scott,"Action,Adventure,Drama",USA,155,4.3,4.2,A hero will rise.,#111111
+Ratatouille,2007,Brad Bird,"Animation,Comedy,Family",USA,111,4.1,4.3,He's dying to become a chef.,#D9541E
+The Incredibles,2004,Brad Bird,"Action,Adventure,Animation",USA,115,4.1,4.3,"No gut, no glory.",#D9541E
+Up,2009,Pete Docter,"Animation,Adventure,Comedy",USA,96,4.2,4.4,Fly up to adventure.,#D9541E
+Inside Out,2015,Pete Docter,"Animation,Adventure,Comedy",USA,95,4.1,4.3,Meet the little voices inside your head.,#D9541E
+Toy Story,1995,John Lasseter,"Animation,Adventure,Comedy",USA,81,4.2,4.4,The adventure takes off when toys come to life.,#D9541E
+Howl's Moving Castle,2004,Hayao Miyazaki,"Animation,Fantasy,Adventure",Japan,119,4.2,4.4,A heart's a heavy burden.,#D9541E
+My Neighbor Totoro,1988,Hayao Miyazaki,"Animation,Family,Fantasy",Japan,86,4.2,4.4,A spirit of the forest.,#D9541E
+Akira,1988,Katsuhiro Otomo,"Animation,Action,Sci-Fi",Japan,124,4.1,4.3,Neo-Tokyo is about to E.X.P.L.O.D.E.,#D9541E
+Perfect Blue,1997,Satoshi Kon,"Animation,Horror,Mystery",Japan,81,4.2,4.4,The color of illusion is blue.,#111111
+Gangs of Wasseypur,2012,Anurag Kashyap,"Action,Crime,Drama",India,321,4.2,4.4,Hunterwali revenge across generations.,#111111
+Swades,2004,Ashutosh Gowariker,Drama,India,189,4.2,4.4,"We, the people.",#D9541E
+Taare Zameen Par,2007,Aamir Khan,"Drama,Family",India,165,4.2,4.4,Every child is special.,#D9541E
+Lagaan,2001,Ashutosh Gowariker,"Adventure,Drama,Sport",India,224,4.1,4.3,Once upon a time in India.,#D9541E
+Zindagi Na Milegi Dobara,2011,Zoya Akhtar,"Comedy,Drama,Romance",India,155,4.1,4.3,You only live once.,#D9541E
+Super Deluxe,2019,Thiagarajan Kumararaja,"Comedy,Crime,Drama",India,176,4.2,4.4,Chaos across four intersecting lives.,#111111
+Kumbalangi Nights,2019,Madhu C. Narayanan,"Comedy,Drama,Romance",India,135,4.3,4.5,Four brothers in a coastal backwater village.,#D9541E
+Masaan,2015,Neeraj Ghaywan,"Drama,Romance",India,109,4.1,4.3,Two lives intersecting by the Ganges.,#111111
+Anora,2024,Sean Baker,"Comedy,Drama,Romance",USA,139,4.1,4.3,Love is a hustle.,#D9541E
+The Substance,2024,Coralie Fargeat,"Drama,Horror,Sci-Fi",France,141,3.9,4.1,"If you follow the instructions, what could go wrong?",#D9541E
+Conclave,2024,Edward Berger,"Drama,Mystery,Thriller",UK,120,4.0,4.05,"Behind locked doors, a secret awaits.",#111111
+Flow,2024,Gints Zilbalodis,"Animation,Adventure",Latvia,85,4.2,4.4,Survive together.,#D9541E
+Babylon,2022,Damien Chazelle,"Comedy,Drama,History",USA,189,3.7,3.75,A tale of outsized ambition and outrageous excess.,#D9541E
+Phantom Thread,2017,Paul Thomas Anderson,"Drama,Romance",USA,130,4.0,4.2,A bespoke obsession.,#111111
+Boogie Nights,1997,Paul Thomas Anderson,Drama,USA,155,4.0,4.05,"The life of a boy, the rise of a star.",#D9541E
+A Clockwork Orange,1971,Stanley Kubrick,"Crime,Sci-Fi",UK,136,4.1,4.15,Being the adventures of a young man.,#D9541E
+Eyes Wide Shut,1999,Stanley Kubrick,"Drama,Mystery,Thriller",USA,159,4.0,4.05,Cruise. Kidman. Kubrick.,#111111

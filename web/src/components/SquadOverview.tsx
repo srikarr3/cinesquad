@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Flame, Film, Sparkles, Upload } from 'lucide-react'
+import { Flame, Film, Share2, Sparkles, Upload } from 'lucide-react'
 import type { SquadLakehouse, UserStat } from '../types'
 import ReviewText from './ReviewText'
 
@@ -9,6 +9,7 @@ interface Props {
   onOpenGames: () => void
   onOpenUpload: () => void
   onCompareWithCritics?: () => void
+  onShareSquad?: () => void
 }
 
 export function renderStars(rating: number | null): string {
@@ -18,7 +19,7 @@ export function renderStars(rating: number | null): string {
   return '★'.repeat(full) + half
 }
 
-export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpenUpload, onCompareWithCritics }: Props) {
+export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpenUpload, onCompareWithCritics, onShareSquad }: Props) {
   const [selectedUser, setSelectedUser] = useState<string>('all')
 
   const userMap = useMemo(() => {
@@ -87,6 +88,11 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
               <button className="btn" onClick={onOpenUpload}>
                 <Upload size={15} /> {soloImdb ? 'Add Friend ZIP' : 'Upload ZIPs'}
               </button>
+              {onShareSquad && (
+                <button className="btn" onClick={onShareSquad}>
+                  <Share2 size={15} /> Share Link
+                </button>
+              )}
               {soloImdb && onCompareWithCritics && (
                 <button className="btn" onClick={onCompareWithCritics}>
                   🎭 Compare vs. Critics
@@ -113,13 +119,18 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
               <span className="pulse-item">
                 <strong>
                   {soloImdb
-                    ? `${soloImdb.agreement_pct}%`
+                    ? (soloImdb.matched_count > 0 ? `${soloImdb.agreement_pct}%` : '—')
                     : topTwin
                       ? `${topTwin.similarity_pct}%`
                       : '—'}
                 </strong>{' '}
                 {soloImdb ? 'IMDb match' : 'top match'}
               </span>
+              {soloImdb && soloImdb.matched_count > 0 && (
+                <span className="pulse-item">
+                  <strong>{soloImdb.letterboxd_agreement_pct ?? soloImdb.agreement_pct}%</strong> Letterboxd match
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -216,10 +227,15 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
 
           <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(243, 238, 227, 0.18)', fontSize: '0.82rem', opacity: 0.9 }}>
             {soloImdb ? (
-              <>
-                Your Avg: <strong style={{ color: '#F68D61' }}>{soloImdb.avg_user_rating}★</strong> vs. IMDb{' '}
-                <strong>{soloImdb.avg_imdb_rating}★</strong>
-              </>
+              soloImdb.matched_count > 0 ? (
+                <>
+                  Your Avg: <strong style={{ color: '#F68D61' }}>{soloImdb.avg_user_rating}★</strong> · IMDb{' '}
+                  <strong>{soloImdb.avg_imdb_rating}★</strong> · Letterboxd{' '}
+                  <strong>{soloImdb.avg_letterboxd_rating ?? soloImdb.avg_imdb_rating}★</strong>
+                </>
+              ) : (
+                <>Upload more classics or click Compare vs. Critics to unlock splits.</>
+              )
             ) : (
               <>
                 Top Trendsetter:{' '}

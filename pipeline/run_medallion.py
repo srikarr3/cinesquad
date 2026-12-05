@@ -255,6 +255,7 @@ def load_movie_catalog(bronze_dir: Path) -> list[dict]:
                     "country": (row.get("Country") or "International").strip(),
                     "runtime_min": safe_int(row.get("RuntimeMin")) or 115,
                     "global_rating": safe_rating(row.get("GlobalRating")) or 3.8,
+                    "letterboxd_rating": float(row.get("LetterboxdRating") or row.get("GlobalRating") or 3.9),
                     "tagline": (row.get("Tagline") or "Logged by the squad.").strip(),
                     "accent_hex": (row.get("AccentHex") or "#D9541E").strip(),
                 })
@@ -314,6 +315,7 @@ def run_pipeline(mode: str) -> None:
             COALESCE(m.country, 'International') AS country,
             COALESCE(m.runtime_min, 115) AS runtime_min,
             COALESCE(m.global_rating, 3.8) AS global_rating,
+            COALESCE(m.letterboxd_rating, m.global_rating, 3.9) AS letterboxd_rating,
             COALESCE(m.tagline, 'Logged by the squad.') AS tagline,
             COALESCE(m.accent_hex, '#6366f1') AS accent_hex,
             (m.movie_key IS NOT NULL) AS is_catalog_matched
@@ -346,6 +348,7 @@ def run_pipeline(mode: str) -> None:
                 m.country,
                 m.runtime_min,
                 m.global_rating,
+                m.letterboxd_rating,
                 m.tagline,
                 m.accent_hex,
                 CAST(w.watched_date AS DATE) AS watched_date,
@@ -631,8 +634,9 @@ def run_pipeline(mode: str) -> None:
             dot = sum(z_by_user[u1][k] * z_by_user[u2][k] for k in shared)
             n1 = math.sqrt(sum(z_by_user[u1][k] ** 2 for k in shared))
             n2 = math.sqrt(sum(z_by_user[u2][k] ** 2 for k in shared))
-            cos = dot / (n1 * n2) if n1 > 0 and n2 > 0 else 0.0
-            similarity_pct = round(((cos + 1.0) / 2.0) * 100.0, 1)
+            raw_cos = dot / (n1 * n2) if n1 > 0 and n2 > 0 else 0.0
+            damped_cos = raw_cos * (len(shared) / (len(shared) + 3.0))
+            similarity_pct = round(((damped_cos + 1.0) / 2.0) * 100.0, 1)
             diffs = [(abs(raw_by_user[u1][k] - raw_by_user[u2][k]), raw_by_user[u1][k] + raw_by_user[u2][k], k) for k in shared]
             biggest_beef = max(diffs, key=lambda x: x[0])
             biggest_love = min(diffs, key=lambda x: (x[0], -x[1]))
@@ -711,6 +715,7 @@ def run_pipeline(mode: str) -> None:
             "country": m["country"],
             "runtime_min": m["runtime_min"],
             "global_rating": m["global_rating"],
+            "letterboxd_rating": m["letterboxd_rating"],
             "tagline": m["tagline"],
             "accent_hex": m["accent_hex"],
             "watchlist_users": wl_users,

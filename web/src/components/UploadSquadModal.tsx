@@ -4,6 +4,7 @@ import type { MovieDim } from '../types'
 import {
   defaultNameFromFile,
   encodeBundleShareLink,
+  encodeSquadShareLink,
   parseInputToBundle,
   parseRssXmlToBundle,
   type UserSnapshotBundle,
@@ -345,7 +346,24 @@ export default function UploadSquadModal({
                 ? `${staged.length} friends — full Squad mode.`
                 : 'Upload at least 1 ZIP or snapshot.'}
           </span>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {staged.length >= 2 && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  try {
+                    const link = await encodeSquadShareLink(staged.map((s) => s.bundle), catalogMovies)
+                    await navigator.clipboard.writeText(link)
+                    onNotify(`Copied Squad Share Link for ${staged.length} friends! (${link.length} chars)`)
+                  } catch {
+                    onNotify('Clipboard unavailable — use individual snapshot download.')
+                  }
+                }}
+              >
+                <Copy size={13} /> Share Squad Link
+              </button>
+            )}
             {staged.length > 0 && (
               <button type="button" className="btn btn-sm" onClick={() => onChangeStaged([])} disabled={importing}>
                 Clear

@@ -6,7 +6,7 @@ import UploadSquadModal, { type StagedFriend } from './components/UploadSquadMod
 import type { PipelineMetrics, SquadLakehouse } from './types'
 import {
   buildSquadFromBundles,
-  decodeBundleFromHash,
+  decodeBundlesFromHash,
   lakehouseUserToBundle,
   type UserSnapshotBundle,
 } from './utils/zipIngest'
@@ -114,8 +114,8 @@ function AdminApp() {
       .filter(Boolean)
     const decoded: UserSnapshotBundle[] = []
     for (const line of lines) {
-      const b = await decodeBundleFromHash(line, demoData.movies)
-      if (b) decoded.push(b)
+      const list = await decodeBundlesFromHash(line, demoData.movies)
+      decoded.push(...list)
     }
     if (!decoded.length) {
       showToast('No valid #share=... links found in pasted text.')

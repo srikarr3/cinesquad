@@ -102,6 +102,73 @@ MOVIES: list[tuple[str, int, str, str, str, int, float, str, str]] = [
     ("3 Idiots", 2009, "Rajkumar Hirani", "Comedy,Drama", "India", 170, 4.2, "Don't chase success, chase excellence.", "#D9541E"),
     ("Dil Chahta Hai", 2001, "Farhan Akhtar", "Comedy,Drama,Romance", "India", 183, 4.1, "Three friends, one unforgettable summer.", "#D9541E"),
     ("Dune", 2021, "Denis Villeneuve", "Sci-Fi,Adventure", "USA", 155, 4.0, "Beyond fear, destiny awaits.", "#D9541E"),
+    ("The Godfather Part II", 1974, "Francis Ford Coppola", "Crime,Drama", "USA", 202, 4.5, "All the power on earth can't change destiny.", "#111111"),
+    ("The Matrix", 1999, "Lana Wachowski", "Action,Sci-Fi", "USA", 136, 4.3, "Welcome to the Real World.", "#111111"),
+    ("Forrest Gump", 1994, "Robert Zemeckis", "Drama,Romance", "USA", 142, 4.4, "Life is like a box of chocolates.", "#D9541E"),
+    ("Good Will Hunting", 1997, "Gus Van Sant", "Drama,Romance", "USA", 126, 4.2, "Some people can never believe in themselves, until someone believes in them.", "#D9541E"),
+    ("Schindler's List", 1993, "Steven Spielberg", "Drama,History", "USA", 195, 4.5, "Whoever saves one life, saves the world entire.", "#111111"),
+    ("The Lord of the Rings: The Fellowship of the Ring", 2001, "Peter Jackson", "Adventure,Fantasy,Action", "New Zealand", 178, 4.4, "One ring to rule them all.", "#D9541E"),
+    ("The Lord of the Rings: The Return of the King", 2003, "Peter Jackson", "Adventure,Fantasy,Action", "New Zealand", 201, 4.5, "The eye of the enemy is moving.", "#111111"),
+    ("The Silence of the Lambs", 1991, "Jonathan Demme", "Crime,Drama,Thriller", "USA", 118, 4.3, "To enter the mind of a killer she must challenge the mind of a madman.", "#111111"),
+    ("Alien", 1979, "Ridley Scott", "Horror,Sci-Fi", "UK", 117, 4.3, "In space no one can hear you scream.", "#111111"),
+    ("The Thing", 1982, "John Carpenter", "Horror,Mystery,Sci-Fi", "USA", 109, 4.2, "Man is the warmest place to hide.", "#D9541E"),
+    ("Blade Runner", 1982, "Ridley Scott", "Sci-Fi,Drama,Thriller", "USA", 117, 4.1, "Man has made his match... now it's his problem.", "#111111"),
+    ("Psycho", 1960, "Alfred Hitchcock", "Horror,Mystery,Thriller", "USA", 109, 4.3, "The master of suspense moves his cameras into the icy blackness of the unexplored!", "#111111"),
+    ("Rear Window", 1954, "Alfred Hitchcock", "Mystery,Thriller", "USA", 112, 4.3, "It only takes one witness to spoil the perfect crime.", "#D9541E"),
+    ("Vertigo", 1958, "Alfred Hitchcock", "Mystery,Romance,Thriller", "USA", 128, 4.2, "Alfred Hitchcock engulfs you in a whirlpool of terror and tension!", "#D9541E"),
+    ("Seven Samurai", 1954, "Akira Kurosawa", "Action,Drama", "Japan", 207, 4.4, "The mighty warriors who became the seven national heroes of a small town.", "#111111"),
+    ("Harakiri", 1962, "Masaki Kobayashi", "Action,Drama,History", "Japan", 133, 4.4, "The world has never understood the honor of the Samurai.", "#111111"),
+    ("Come and See", 1985, "Elem Klimov", "Drama,War", "USSR", 142, 4.4, "The journey through hell.", "#111111"),
+    ("Fallen Angels", 1995, "Wong Kar-wai", "Crime,Drama,Romance", "Hong Kong", 99, 4.1, "Who will be the last one I kiss tonight?", "#D9541E"),
+    ("Happy Together", 1997, "Wong Kar-wai", "Drama,Romance", "Hong Kong", 96, 4.1, "Let's start over.", "#D9541E"),
+    ("Incendies", 2010, "Denis Villeneuve", "Drama,Mystery,War", "Canada", 131, 4.2, "The search began at the opening of their mother's will.", "#111111"),
+    ("The Prestige", 2006, "Christopher Nolan", "Drama,Mystery,Sci-Fi", "USA", 130, 4.3, "Are you watching closely?", "#111111"),
+    ("Shutter Island", 2010, "Martin Scorsese", "Mystery,Thriller", "USA", 138, 4.1, "Some places never let you go.", "#111111"),
+    ("The Wolf of Wall Street", 2013, "Martin Scorsese", "Crime,Drama,Comedy", "USA", 180, 4.1, "Earn. Spend. Party.", "#D9541E"),
+    ("Heat", 1995, "Michael Mann", "Action,Crime,Drama", "USA", 170, 4.2, "A Los Angeles crime saga.", "#111111"),
+    ("Drive", 2011, "Nicolas Winding Refn", "Drama,Thriller,Crime", "USA", 100, 3.9, "There are no clean getaways.", "#D9541E"),
+    ("Mulholland Drive", 2001, "David Lynch", "Thriller,Drama,Mystery", "USA", 147, 4.1, "An actress longing to be great. A search for love and identity.", "#111111"),
+    ("Lost in Translation", 2003, "Sofia Coppola", "Drama,Romance", "USA", 102, 3.9, "Everyone wants to be found.", "#D9541E"),
+    ("Before Sunset", 2004, "Richard Linklater", "Drama,Romance", "USA", 80, 4.2, "What if you had a second chance with the one that got away?", "#D9541E"),
+    ("Before Midnight", 2013, "Richard Linklater", "Drama,Romance", "USA", 109, 4.0, "Everything's better in Greece.", "#D9541E"),
+    ("Her", 2013, "Spike Jonze", "Romance,Sci-Fi,Drama", "USA", 126, 4.1, "A Spike Jonze love story.", "#D9541E"),
+    ("Ex Machina", 2014, "Alex Garland", "Drama,Sci-Fi,Thriller", "UK", 108, 3.9, "There is nothing more human than the will to survive.", "#111111"),
+    ("Little Women", 2019, "Greta Gerwig", "Drama,Romance", "USA", 135, 4.1, "Own your story.", "#D9541E"),
+    ("Marriage Story", 2019, "Noah Baumbach", "Drama", "USA", 137, 4.0, "Where there's a love, there's a way.", "#111111"),
+    ("Manchester by the Sea", 2016, "Kenneth Lonergan", "Drama", "USA", 137, 4.0, "A story of family and memory.", "#111111"),
+    ("Call Me by Your Name", 2017, "Luca Guadagnino", "Romance,Drama", "Italy", 132, 4.0, "Is it better to speak or to die?", "#D9541E"),
+    ("The Witch", 2015, "Robert Eggers", "Drama,Horror,Mystery", "USA", 92, 3.8, "A New-England folktale.", "#111111"),
+    ("The Lighthouse", 2019, "Robert Eggers", "Drama,Fantasy,Horror", "USA", 109, 3.9, "There is enchantment in the light.", "#111111"),
+    ("Jaws", 1975, "Steven Spielberg", "Adventure,Thriller", "USA", 124, 4.1, "Don't go in the water.", "#111111"),
+    ("Jurassic Park", 1993, "Steven Spielberg", "Adventure,Sci-Fi,Thriller", "USA", 127, 4.1, "An adventure 65 million years in the making.", "#D9541E"),
+    ("Back to the Future", 1985, "Robert Zemeckis", "Adventure,Comedy,Sci-Fi", "USA", 116, 4.3, "He's the only kid ever to get into trouble before he was born.", "#D9541E"),
+    ("Gladiator", 2000, "Ridley Scott", "Action,Adventure,Drama", "USA", 155, 4.3, "A hero will rise.", "#111111"),
+    ("Ratatouille", 2007, "Brad Bird", "Animation,Comedy,Family", "USA", 111, 4.1, "He's dying to become a chef.", "#D9541E"),
+    ("The Incredibles", 2004, "Brad Bird", "Action,Adventure,Animation", "USA", 115, 4.1, "No gut, no glory.", "#D9541E"),
+    ("Up", 2009, "Pete Docter", "Animation,Adventure,Comedy", "USA", 96, 4.2, "Fly up to adventure.", "#D9541E"),
+    ("Inside Out", 2015, "Pete Docter", "Animation,Adventure,Comedy", "USA", 95, 4.1, "Meet the little voices inside your head.", "#D9541E"),
+    ("Toy Story", 1995, "John Lasseter", "Animation,Adventure,Comedy", "USA", 81, 4.2, "The adventure takes off when toys come to life.", "#D9541E"),
+    ("Howl's Moving Castle", 2004, "Hayao Miyazaki", "Animation,Fantasy,Adventure", "Japan", 119, 4.2, "A heart's a heavy burden.", "#D9541E"),
+    ("My Neighbor Totoro", 1988, "Hayao Miyazaki", "Animation,Family,Fantasy", "Japan", 86, 4.2, "A spirit of the forest.", "#D9541E"),
+    ("Akira", 1988, "Katsuhiro Otomo", "Animation,Action,Sci-Fi", "Japan", 124, 4.1, "Neo-Tokyo is about to E.X.P.L.O.D.E.", "#D9541E"),
+    ("Perfect Blue", 1997, "Satoshi Kon", "Animation,Horror,Mystery", "Japan", 81, 4.2, "The color of illusion is blue.", "#111111"),
+    ("Gangs of Wasseypur", 2012, "Anurag Kashyap", "Action,Crime,Drama", "India", 321, 4.2, "Hunterwali revenge across generations.", "#111111"),
+    ("Swades", 2004, "Ashutosh Gowariker", "Drama", "India", 189, 4.2, "We, the people.", "#D9541E"),
+    ("Taare Zameen Par", 2007, "Aamir Khan", "Drama,Family", "India", 165, 4.2, "Every child is special.", "#D9541E"),
+    ("Lagaan", 2001, "Ashutosh Gowariker", "Adventure,Drama,Sport", "India", 224, 4.1, "Once upon a time in India.", "#D9541E"),
+    ("Zindagi Na Milegi Dobara", 2011, "Zoya Akhtar", "Comedy,Drama,Romance", "India", 155, 4.1, "You only live once.", "#D9541E"),
+    ("Super Deluxe", 2019, "Thiagarajan Kumararaja", "Comedy,Crime,Drama", "India", 176, 4.2, "Chaos across four intersecting lives.", "#111111"),
+    ("Kumbalangi Nights", 2019, "Madhu C. Narayanan", "Comedy,Drama,Romance", "India", 135, 4.3, "Four brothers in a coastal backwater village.", "#D9541E"),
+    ("Masaan", 2015, "Neeraj Ghaywan", "Drama,Romance", "India", 109, 4.1, "Two lives intersecting by the Ganges.", "#111111"),
+    ("Anora", 2024, "Sean Baker", "Comedy,Drama,Romance", "USA", 139, 4.1, "Love is a hustle.", "#D9541E"),
+    ("The Substance", 2024, "Coralie Fargeat", "Drama,Horror,Sci-Fi", "France", 141, 3.9, "If you follow the instructions, what could go wrong?", "#D9541E"),
+    ("Conclave", 2024, "Edward Berger", "Drama,Mystery,Thriller", "UK", 120, 4.0, "Behind locked doors, a secret awaits.", "#111111"),
+    ("Flow", 2024, "Gints Zilbalodis", "Animation,Adventure", "Latvia", 85, 4.2, "Survive together.", "#D9541E"),
+    ("Babylon", 2022, "Damien Chazelle", "Comedy,Drama,History", "USA", 189, 3.7, "A tale of outsized ambition and outrageous excess.", "#D9541E"),
+    ("Phantom Thread", 2017, "Paul Thomas Anderson", "Drama,Romance", "USA", 130, 4.0, "A bespoke obsession.", "#111111"),
+    ("Boogie Nights", 1997, "Paul Thomas Anderson", "Drama", "USA", 155, 4.0, "The life of a boy, the rise of a star.", "#D9541E"),
+    ("A Clockwork Orange", 1971, "Stanley Kubrick", "Crime,Sci-Fi", "UK", 136, 4.1, "Being the adventures of a young man.", "#D9541E"),
+    ("Eyes Wide Shut", 1999, "Stanley Kubrick", "Drama,Mystery,Thriller", "USA", 159, 4.0, "Cruise. Kidman. Kubrick.", "#111111"),
 ]
 
 USER_PROFILES = {
@@ -234,10 +301,14 @@ def generate() -> None:
         writer = csv.writer(f)
         writer.writerow([
             "Title", "Year", "Director", "Genres", "Country",
-            "RuntimeMin", "GlobalRating", "Tagline", "AccentHex",
+            "RuntimeMin", "GlobalRating", "LetterboxdRating", "Tagline", "AccentHex",
         ])
         for m in MOVIES:
-            writer.writerow(m)
+            title, year, director, genres, country, runtime, imdb_r, tagline, hex_col = m
+            # Letterboxd community tends to boost indie/world/auteur picks slightly vs IMDb
+            lb_offset = 0.2 if country not in {"USA", "UK"} or "Romance" in genres or "Animation" in genres else (-0.1 if "Action" in genres and year < 2015 else 0.05)
+            lb_r = round(min(4.8, max(2.8, imdb_r + lb_offset)), 2)
+            writer.writerow([title, year, director, genres, country, runtime, imdb_r, lb_r, tagline, hex_col])
 
     # 2. Build each friend's diary, ratings, reviews, watched, watchlist
     users_root = DEMO_DIR / "users"

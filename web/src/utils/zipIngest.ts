@@ -335,36 +335,134 @@ async function inflateFromB64Url(token: string): Promise<string> {
   return new TextDecoder().decode(bytes)
 }
 
-/** Encode a compact taste snapshot using catalog-index packing + deflate-raw into a short #s= URL. */
-export async function encodeBundleShareLink(
-  bundle: UserSnapshotBundle,
+const EPOCH_MS = Date.UTC(2020, 0, 1)
+
+function dateToDayOffset(iso: string): number {
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) return 2192 // ~2026-01-01
+  return Math.round((ms - EPOCH_MS) / 86400000)
+}
+
+function dayOffsetToDate(offset: number): string {
+  if (!Number.isFinite(offset)) return '2026-01-01'
+  return new Date(EPOCH_MS + offset * 86400000).toISOString().slice(0, 10)
+}
+
+function packBundleTuple(bundle: UserSnapshotBundle, idxByKey: Map<string, number>) {
+  // Include up to 140 watches sorted by recency & rating so dates, monthly trends, and trendsetter map stay accurate
+  const selected = [...bundle.watches]
+    .sort((a, b) => b.d.localeCompare(a.d) || (b.r ?? 0) - (a.r ?? 0))
+    .slice(0, 140)
+
+  const matched: [number, number, number, number][] = [] // [catIdx, r2_or_-1, dayOffset, rw_0_or_1]
+  const extra: [string, number, number, number, number][] = [] // [title, year, r2_or_-1, dayOffset, rw]
+  const revs: [string, number, string][] = [] // top 8 short review snippets for Roast/Disagreements
+
+  selected.forEach((w) => {
+    const r2 = w.r !== null ? Math.round(w.r * 2) : -1
+    const day = dateToDayOffset(w.d)
+    const rw = w.rw ? 1 : 0
+    const idx = idxByKey.get(`${normalizeTitle(w.t)}__${w.y}`)
+    if (idx !== undefined) {
+      matched.push([idx, r2, day, rw])
+    } else if (extra.length < 30) {
+      extra.push([w.t.slice(0, 42), w.y, r2, day, rw])
+    }
+    if (w.rev && revs.length < 8) {
+      revs.push([w.t.slice(0, 42), w.y, w.rev.slice(0, 95)])
+    }
+  })
+
+  const wlMatched: number[] = []
+  const wlExtra: [string, number][] = []
+  bundle.watchlist.slice(0, 30).forEach((item) => {
+    const idx = idxByKey.get(`${normalizeTitle(item.t)}__${item.y}`)
+    if (idx !== undefined) {
+      wlMatched.push(idx)
+    } else if (wlExtra.length < 10) {
+      wlExtra.push([item.t.slice(0, 42), item.y])
+    }
+  })
+
+  return [bundle.name.slice(0, 24), matched, extra, wlMatched, wlExtra, revs]
+}
+
+function unpackBundleTuple(raw: unknown[], catalogMovies: MovieDim[]): UserSnapshotBundle {
+  const [name, matched, extra, wlMatched, wlExtra, revs] = raw as [
+    string,
+    [number, number, number?, number?][],
+    [string, number, number, number?, number?][],
+    number[]?,
+    [string, number][]?,
+    [string, number, string][]?,
+  ]
+
+  const revLookup = new Map<string, string>()
+  ;(revs || []).forEach(([t, y, text]) => {
+    revLookup.set(`${normalizeTitle(t)}__${y}`, text)
+  })
+
+  const watches: CompactWatch[] = []
+  ;(matched || []).forEach(([idx, r2, day, rw]) => {
+    const m = catalogMovies[idx]
+    if (!m) return
+    const rev = revLookup.get(`${normalizeTitle(m.title)}__${m.year}`)
+    watches.push({
+      t: m.title,
+      y: m.year,
+      d: day !== undefined ? dayOffsetToDate(day) : '2026-01-01',
+      r: r2 >= 0 ? r2 / 2 : null,
+      ...(rw ? { rw: true } : {}),
+      ...(rev ? { rev } : {}),
+    })
+  })
+  ;(extra || []).forEach(([t, y, r2, day, rw]) => {
+    const rev = revLookup.get(`${normalizeTitle(t)}__${y}`)
+    watches.push({
+      t,
+      y,
+      d: day !== undefined ? dayOffsetToDate(day) : '2026-01-01',
+      r: r2 >= 0 ? r2 / 2 : null,
+      ...(rw ? { rw: true } : {}),
+      ...(rev ? { rev } : {}),
+    })
+  })
+
+  const watchlist: { t: string; y: number }[] = []
+  ;(wlMatched || []).forEach((idx) => {
+    const m = catalogMovies[idx]
+    if (m) watchlist.push({ t: m.title, y: m.year })
+  })
+  ;(wlExtra || []).forEach(([t, y]) => watchlist.push({ t, y }))
+
+  return {
+    version: 1,
+    name: name || 'Friend',
+    source: 'share-link',
+    watches,
+    watchlist,
+  }
+}
+
+/** Encode 1 or multiple friend bundles into a compact compressed #s= URL carrying dates, watchlists, and top reviews. */
+export async function encodeSquadShareLink(
+  bundles: UserSnapshotBundle[],
   catalogMovies: MovieDim[] = [],
 ): Promise<string> {
   const idxByKey = new Map<string, number>()
   catalogMovies.forEach((m, idx) => idxByKey.set(`${normalizeTitle(m.title)}__${m.year}`, idx))
 
-  const topWatches = [...bundle.watches]
-    .filter((w) => w.r !== null)
-    .sort((a, b) => (b.r ?? 0) - (a.r ?? 0) || b.d.localeCompare(a.d))
-    .slice(0, 45)
-
-  const matchedPairs: [number, number][] = []
-  const extraTuples: [string, number, number][] = []
-
-  topWatches.forEach((w) => {
-    const r2 = Math.round((w.r ?? 0) * 2)
-    const idx = idxByKey.get(`${normalizeTitle(w.t)}__${w.y}`)
-    if (idx !== undefined) {
-      matchedPairs.push([idx, r2])
-    } else if (extraTuples.length < 15) {
-      extraTuples.push([w.t.slice(0, 40), w.y, r2])
-    }
-  })
-
-  const payload = [bundle.name.slice(0, 24), matchedPairs, extraTuples]
-  const token = await deflateToB64Url(JSON.stringify(payload))
+  const packedUsers = bundles.slice(0, 6).map((b) => packBundleTuple(b, idxByKey))
+  const token = await deflateToB64Url(JSON.stringify({ v: 2, u: packedUsers }))
   const baseUrl = window.location.href.split('#')[0].split('?')[0]
   return `${baseUrl}#s=${token}`
+}
+
+export async function encodeBundleShareLink(
+  bundle: UserSnapshotBundle,
+  catalogMovies: MovieDim[] = [],
+): Promise<string> {
+  return encodeSquadShareLink([bundle], catalogMovies)
 }
 
 export interface ShareablePredPayload {
@@ -430,43 +528,29 @@ export function decodeCustomPredFromHash(hash: string): ShareablePredPayload | n
   }
 }
 
-export async function decodeBundleFromHash(
+export async function decodeBundlesFromHash(
   hash: string,
   catalogMovies: MovieDim[] = [],
-): Promise<UserSnapshotBundle | null> {
+): Promise<UserSnapshotBundle[]> {
   const shortMatch = hash.match(/s=([A-Za-z0-9\-_]+)/)
   if (shortMatch) {
     try {
       const json = await inflateFromB64Url(shortMatch[1])
-      const [name, matchedPairs, extraTuples] = JSON.parse(json) as [
-        string,
-        [number, number][],
-        [string, number, number][],
-      ]
-      const watches: CompactWatch[] = []
-      ;(matchedPairs || []).forEach(([idx, r2]) => {
-        const m = catalogMovies[idx]
-        if (m) {
-          watches.push({ t: m.title, y: m.year, d: '2026-01-01', r: r2 / 2 })
-        }
-      })
-      ;(extraTuples || []).forEach(([t, y, r2]) => {
-        watches.push({ t, y, d: '2026-01-01', r: r2 / 2 })
-      })
-      return {
-        version: 1,
-        name: name || 'Friend',
-        source: 'share-link',
-        watches,
-        watchlist: [],
+      const parsed = JSON.parse(json) as unknown
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (parsed as { v?: number }).v === 2) {
+        const users = (parsed as { u: unknown[][] }).u || []
+        return users.map((u) => unpackBundleTuple(u, catalogMovies))
+      }
+      if (Array.isArray(parsed)) {
+        return [unpackBundleTuple(parsed, catalogMovies)]
       }
     } catch {
-      return null
+      return []
     }
   }
 
   const m = hash.match(/share=([A-Za-z0-9\-_]+)/)
-  if (!m) return null
+  if (!m) return []
   try {
     let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/')
     while (b64.length % 4) b64 += '='
@@ -474,11 +558,19 @@ export async function decodeBundleFromHash(
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
     const json = new TextDecoder().decode(bytes)
     const parsed = JSON.parse(json) as UserSnapshotBundle
-    if (!parsed || !Array.isArray(parsed.watches)) return null
-    return parsed
+    if (!parsed || !Array.isArray(parsed.watches)) return []
+    return [parsed]
   } catch {
-    return null
+    return []
   }
+}
+
+export async function decodeBundleFromHash(
+  hash: string,
+  catalogMovies: MovieDim[] = [],
+): Promise<UserSnapshotBundle | null> {
+  const list = await decodeBundlesFromHash(hash, catalogMovies)
+  return list[0] ?? null
 }
 
 /** Convert an existing SquadLakehouse user into a UserSnapshotBundle (for Compare vs Critics). */
@@ -692,18 +784,38 @@ export function buildSquadFromBundles(
     const matchedRated = allWatches.filter(
       (w) => w.user_id === solo.user_id && w.rating !== null && catalogKeySet.has(w.movie_key),
     )
-    const fallbackRated = matchedRated.length ? matchedRated : allWatches.filter((w) => w.user_id === solo.user_id && w.rating !== null)
-    const diffs = fallbackRated.map((w) => Math.abs((w.rating ?? 0) - w.global_rating))
-    const avgDiff = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : 0.5
-    const agreementPct = Number(Math.max(25, Math.min(99, (1 - avgDiff / 2.2) * 100)).toFixed(1))
-    const avgUser = fallbackRated.length
-      ? Number((fallbackRated.reduce((s, w) => s + (w.rating ?? 0), 0) / fallbackRated.length).toFixed(2))
-      : solo.avg_rating
-    const avgImdb = fallbackRated.length
-      ? Number((fallbackRated.reduce((s, w) => s + w.global_rating, 0) / fallbackRated.length).toFixed(2))
-      : 4.1
+    const diffs = matchedRated.map((w) => Math.abs((w.rating ?? 0) - w.global_rating))
+    const avgDiff = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : 0.6
+    const agreementPct = matchedRated.length
+      ? Number(Math.max(25, Math.min(99, (1 - avgDiff / 2.2) * 100)).toFixed(1))
+      : 0
 
-    const splits = [...fallbackRated]
+    const lbDiffs = matchedRated.map((w) => {
+      const m = movieMap.get(w.movie_key)
+      const lb = m?.letterboxd_rating ?? w.global_rating
+      return Math.abs((w.rating ?? 0) - lb)
+    })
+    const avgLbDiff = lbDiffs.length ? lbDiffs.reduce((a, b) => a + b, 0) / lbDiffs.length : 0.6
+    const lbAgreementPct = matchedRated.length
+      ? Number(Math.max(25, Math.min(99, (1 - avgLbDiff / 2.2) * 100)).toFixed(1))
+      : 0
+
+    const avgUser = matchedRated.length
+      ? Number((matchedRated.reduce((s, w) => s + (w.rating ?? 0), 0) / matchedRated.length).toFixed(2))
+      : solo.avg_rating
+    const avgImdb = matchedRated.length
+      ? Number((matchedRated.reduce((s, w) => s + w.global_rating, 0) / matchedRated.length).toFixed(2))
+      : 0
+    const avgLb = matchedRated.length
+      ? Number(
+          (
+            matchedRated.reduce((s, w) => s + (movieMap.get(w.movie_key)?.letterboxd_rating ?? w.global_rating), 0) /
+            matchedRated.length
+          ).toFixed(2),
+        )
+      : 0
+
+    const splits = [...matchedRated]
       .sort((a, b) => Math.abs((b.rating ?? 0) - b.global_rating) - Math.abs((a.rating ?? 0) - a.global_rating))
       .slice(0, 6)
       .map((w) => ({
@@ -718,13 +830,38 @@ export function buildSquadFromBundles(
         review_text: w.review_text,
       }))
 
+    const letterboxdSplits = [...matchedRated]
+      .sort((a, b) => {
+        const lbA = movieMap.get(a.movie_key)?.letterboxd_rating ?? a.global_rating
+        const lbB = movieMap.get(b.movie_key)?.letterboxd_rating ?? b.global_rating
+        return Math.abs((b.rating ?? 0) - lbB) - Math.abs((a.rating ?? 0) - lbA)
+      })
+      .slice(0, 6)
+      .map((w) => {
+        const lb = movieMap.get(w.movie_key)?.letterboxd_rating ?? w.global_rating
+        return {
+          movie_key: w.movie_key,
+          title: w.title,
+          year: w.year,
+          director: w.director,
+          primary_genre: w.primary_genre,
+          user_rating: w.rating ?? 0,
+          global_rating: lb,
+          gap: Number(Math.abs((w.rating ?? 0) - lb).toFixed(1)),
+          review_text: w.review_text,
+        }
+      })
+
     soloImdb = {
       user_id: solo.user_id,
       matched_count: matchedRated.length,
       agreement_pct: agreementPct,
+      letterboxd_agreement_pct: lbAgreementPct,
       avg_user_rating: avgUser,
       avg_imdb_rating: avgImdb,
+      avg_letterboxd_rating: avgLb,
       splits,
+      letterboxd_splits: letterboxdSplits,
     }
   }
 
@@ -740,7 +877,8 @@ export function buildSquadFromBundles(
       const dot = shared.reduce((s, k) => s + (mapA.get(k)!.z_score_rating ?? 0) * (mapB.get(k)!.z_score_rating ?? 0), 0)
       const n1 = Math.sqrt(shared.reduce((s, k) => s + (mapA.get(k)!.z_score_rating ?? 0) ** 2, 0))
       const n2 = Math.sqrt(shared.reduce((s, k) => s + (mapB.get(k)!.z_score_rating ?? 0) ** 2, 0))
-      const cos = n1 > 0 && n2 > 0 ? dot / (n1 * n2) : 0
+      const rawCos = n1 > 0 && n2 > 0 ? dot / (n1 * n2) : 0
+      const dampedCos = rawCos * (shared.length / (shared.length + 3))
       const sortedByGap = shared
         .map((k) => ({
           title: mapA.get(k)!.title,
@@ -753,7 +891,7 @@ export function buildSquadFromBundles(
         user_a: ua,
         user_b: ub,
         shared_count: shared.length,
-        similarity_pct: Number((((cos + 1) / 2) * 100).toFixed(1)),
+        similarity_pct: Number((((dampedCos + 1) / 2) * 100).toFixed(1)),
         biggest_love_title: bestLove.title,
         biggest_beef_title: sortedByGap[0].title,
         biggest_beef_gap: Number(sortedByGap[0].gap.toFixed(1)),

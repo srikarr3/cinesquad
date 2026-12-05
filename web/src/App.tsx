@@ -8,8 +8,9 @@ import WrappedDeck from './components/WrappedDeck'
 import type { PipelineMetrics, SquadLakehouse } from './types'
 import {
   buildSquadFromBundles,
-  decodeBundleFromHash,
+  decodeBundlesFromHash,
   decodeCustomPredFromHash,
+  encodeSquadShareLink,
   lakehouseUserToBundle,
   type ShareablePredPayload,
   type UserSnapshotBundle,
@@ -113,13 +114,16 @@ export default function App() {
           return
         }
 
-        const sharedBundle = await decodeBundleFromHash(window.location.hash, squad.movies)
-        if (sharedBundle) {
-          const id = `shared-${Date.now()}`
-          setStagedFriends([{ id, bundle: sharedBundle }])
-          persistUploadedBundles([sharedBundle])
-          setActiveData(buildSquadFromBundles([sharedBundle], squad.movies))
-          showToast(`Loaded ${sharedBundle.name}’s shared card! Upload your ZIP to compare.`)
+        const sharedBundles = await decodeBundlesFromHash(window.location.hash, squad.movies)
+        if (sharedBundles.length > 0) {
+          setStagedFriends(sharedBundles.map((b, i) => ({ id: `shared-${Date.now()}-${i}`, bundle: b })))
+          persistUploadedBundles(sharedBundles)
+          setActiveData(buildSquadFromBundles(sharedBundles, squad.movies))
+          showToast(
+            sharedBundles.length === 1
+              ? `Loaded ${sharedBundles[0].name}’s shared card! Upload your ZIP to compare.`
+              : `Loaded ${sharedBundles.length} friends from share link!`,
+          )
         } else {
           setActiveData(squad)
         }
@@ -168,6 +172,21 @@ export default function App() {
       stagedFriends.map((s) => s.bundle),
       true,
     )
+  }
+
+  const handleCopyActiveShareLink = async () => {
+    if (!demoData || !activeData || activeData.meta.mode === 'demo') return
+    const bundles =
+      stagedFriends.length > 0
+        ? stagedFriends.map((s) => s.bundle)
+        : activeData.user_stats.map((u) => lakehouseUserToBundle(activeData, u.user_id))
+    try {
+      const link = await encodeSquadShareLink(bundles, demoData.movies)
+      await navigator.clipboard.writeText(link)
+      showToast(`Copied short share link (${link.length} chars) — send it to friends!`)
+    } catch {
+      showToast('Clipboard unavailable — open Manage Squad to download snapshot.')
+    }
   }
 
   if (error) {
@@ -294,6 +313,7 @@ export default function App() {
             onOpenGames={() => setTab('arena')}
             onOpenUpload={() => setUploadOpen(true)}
             onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
+            onShareSquad={activeData.meta.mode !== 'demo' ? () => void handleCopyActiveShareLink() : undefined}
           />
         )}
         {tab === 'wrapped' && <WrappedDeck data={activeData} onAwardPoints={handleAwardPoints} />}

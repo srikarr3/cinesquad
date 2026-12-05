@@ -1,10 +1,10 @@
 {
   "mode": "demo",
-  "generated_at": "2026-12-05T16:28:02.417691Z",
+  "generated_at": "2026-12-05T17:40:32.213112Z",
   "squad_size": 4,
-  "total_watches": 149,
-  "total_watchlist_items": 49,
-  "total_movies": 85,
+  "total_watches": 152,
+  "total_watchlist_items": 47,
+  "total_movies": 152,
   "catalog_match_pct": 100.0,
   "lakehouse_tables": [
     {
@@ -12,13 +12,13 @@
       "table": "influence_graph",
       "path": "data/gold/influence_graph.parquet",
       "rows": 12,
-      "size_kb": 1.39
+      "size_kb": 1.28
     },
     {
       "layer": "Gold",
       "table": "monthly_vibe",
       "path": "data/gold/monthly_vibe.parquet",
-      "rows": 42,
+      "rows": 43,
       "size_kb": 1.12
     },
     {
@@ -26,42 +26,42 @@
       "table": "spicy_disagreements",
       "path": "data/gold/spicy_disagreements.parquet",
       "rows": 12,
-      "size_kb": 2.43
+      "size_kb": 2.51
     },
     {
       "layer": "Gold",
       "table": "taste_similarity",
       "path": "data/gold/taste_similarity.parquet",
       "rows": 6,
-      "size_kb": 1.4
+      "size_kb": 1.38
     },
     {
       "layer": "Gold",
       "table": "user_stats",
       "path": "data/gold/user_stats.parquet",
       "rows": 4,
-      "size_kb": 4.05
+      "size_kb": 4.02
     },
     {
       "layer": "Silver",
       "table": "dim_movies",
       "path": "data/silver/dim_movies.parquet",
-      "rows": 85,
-      "size_kb": 10.49
+      "rows": 152,
+      "size_kb": 16.28
     },
     {
       "layer": "Silver",
       "table": "fact_watches",
       "path": "data/silver/fact_watches.parquet",
-      "rows": 149,
-      "size_kb": 19.72
+      "rows": 152,
+      "size_kb": 21.15
     },
     {
       "layer": "Silver",
       "table": "fact_watchlist",
       "path": "data/silver/fact_watchlist.parquet",
-      "rows": 49,
-      "size_kb": 7.16
+      "rows": 47,
+      "size_kb": 7.06
     }
   ],
   "sql_showcase": [
