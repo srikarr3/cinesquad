@@ -18,7 +18,7 @@ const COLLECTED_UPLOADS_KEY = 'cinesquad_collected_uploads_v1'
 function AdminApp() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('cinesquad-theme')
-    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system'
   })
   const [demoData, setDemoData] = useState<SquadLakehouse | null>(null)
   const [activeData, setActiveData] = useState<SquadLakehouse | null>(null)

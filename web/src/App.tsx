@@ -24,7 +24,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('squad')
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('cinesquad-theme')
-    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system'
   })
 
   const [demoData, setDemoData] = useState<SquadLakehouse | null>(null)
