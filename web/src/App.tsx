@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Flame, GitBranch, Monitor, Moon, Sparkles, Sun, Upload, Users } from 'lucide-react'
-import DeLakehouseLab from './components/DeLakehouseLab'
 import PartyArena from './components/PartyArena'
 import SquadOverview from './components/SquadOverview'
 import TasteAndInfluence from './components/TasteAndInfluence'
@@ -16,20 +15,10 @@ import {
 
 type Tab = 'squad' | 'wrapped' | 'taste' | 'arena'
 type ThemeMode = 'light' | 'dark' | 'system'
-
-function isAdminRoute(): boolean {
-  const params = new URLSearchParams(window.location.search)
-  return (
-    params.get('admin') === '1' ||
-    params.get('de') === '1' ||
-    window.location.hash === '#admin' ||
-    window.location.hash === '#de'
-  )
-}
+export const COLLECTED_UPLOADS_KEY = 'cinesquad_collected_uploads_v1'
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('squad')
-  const [adminMode, setAdminMode] = useState<boolean>(() => isAdminRoute())
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('cinesquad-theme')
     return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
@@ -37,7 +26,6 @@ export default function App() {
 
   const [demoData, setDemoData] = useState<SquadLakehouse | null>(null)
   const [activeData, setActiveData] = useState<SquadLakehouse | null>(null)
-  const [metrics, setMetrics] = useState<PipelineMetrics | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const [points, setPoints] = useState<number>(500)
@@ -46,12 +34,6 @@ export default function App() {
   const [uploadOpen, setUploadOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [stagedFriends, setStagedFriends] = useState<StagedFriend[]>([])
-
-  useEffect(() => {
-    const onHashChange = () => setAdminMode(isAdminRoute())
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
-  }, [])
 
   useEffect(() => {
     if (theme === 'system') {
@@ -80,6 +62,21 @@ export default function App() {
     }, 4000)
   }
 
+  const persistUploadedBundles = (bundles: UserSnapshotBundle[]) => {
+    try {
+      const existingRaw = localStorage.getItem(COLLECTED_UPLOADS_KEY)
+      const existing: UserSnapshotBundle[] = existingRaw ? JSON.parse(existingRaw) : []
+      const map = new Map<string, UserSnapshotBundle>()
+      existing.forEach((b) => map.set(b.name.toLowerCase(), b))
+      bundles
+        .filter((b) => b.source !== 'built-in-critic')
+        .forEach((b) => map.set(b.name.toLowerCase(), b))
+      localStorage.setItem(COLLECTED_UPLOADS_KEY, JSON.stringify([...map.values()]))
+    } catch {
+      // Ignore storage quota issues
+    }
+  }
+
   useEffect(() => {
     Promise.all([
       fetch('./data/squad_lakehouse.json').then((r) => {
@@ -88,14 +85,14 @@ export default function App() {
       }),
       fetch('./data/pipeline_metrics.json').then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([squad, pipeMetrics]: [SquadLakehouse, PipelineMetrics | null]) => {
+      .then(([squad]: [SquadLakehouse, PipelineMetrics | null]) => {
         setDemoData(squad)
-        setMetrics(pipeMetrics)
 
         const sharedBundle = decodeBundleFromHash(window.location.hash)
         if (sharedBundle) {
           const id = `shared-${Date.now()}`
           setStagedFriends([{ id, bundle: sharedBundle }])
+          persistUploadedBundles([sharedBundle])
           setActiveData(buildSquadFromBundles([sharedBundle], squad.movies))
           showToast(`Loaded ${sharedBundle.name}’s shared card! Upload your ZIP to compare.`)
         } else {
@@ -120,6 +117,7 @@ export default function App() {
     if (!bundles.length || !demoData) return
     setImporting(true)
     try {
+      persistUploadedBundles(bundles)
       const finalBundles = includeCritics
         ? [...bundles, ...demoData.user_stats.map((u) => lakehouseUserToBundle(demoData, u.user_id))]
         : bundles
@@ -194,15 +192,9 @@ export default function App() {
             <button
               key={item.id}
               role="tab"
-              aria-selected={!adminMode && tab === item.id}
-              className={`nav-tab ${!adminMode && tab === item.id ? 'active' : ''}`}
-              onClick={() => {
-                if (adminMode) {
-                  window.history.replaceState(null, '', window.location.pathname)
-                  setAdminMode(false)
-                }
-                setTab(item.id)
-              }}
+              aria-selected={tab === item.id}
+              className={`nav-tab ${tab === item.id ? 'active' : ''}`}
+              onClick={() => setTab(item.id)}
             >
               {item.icon} {item.label}
             </button>
@@ -270,41 +262,31 @@ export default function App() {
       </header>
 
       <main>
-        {adminMode ? (
-          <DeLakehouseLab
+        {tab === 'squad' && (
+          <SquadOverview
             data={activeData}
-            metrics={metrics}
+            onAwardPoints={handleAwardPoints}
+            onOpenGames={() => setTab('arena')}
             onOpenUpload={() => setUploadOpen(true)}
+            onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
           />
-        ) : (
-          <>
-            {tab === 'squad' && (
-              <SquadOverview
-                data={activeData}
-                onAwardPoints={handleAwardPoints}
-                onOpenGames={() => setTab('arena')}
-                onOpenUpload={() => setUploadOpen(true)}
-                onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
-              />
-            )}
-            {tab === 'wrapped' && <WrappedDeck data={activeData} onAwardPoints={handleAwardPoints} />}
-            {tab === 'taste' && (
-              <TasteAndInfluence
-                data={activeData}
-                onOpenUpload={() => setUploadOpen(true)}
-                onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
-              />
-            )}
-            {tab === 'arena' && (
-              <PartyArena
-                data={activeData}
-                points={points}
-                streak={streak}
-                onResolvePred={handleResolvePred}
-                onAwardPoints={handleAwardPoints}
-              />
-            )}
-          </>
+        )}
+        {tab === 'wrapped' && <WrappedDeck data={activeData} onAwardPoints={handleAwardPoints} />}
+        {tab === 'taste' && (
+          <TasteAndInfluence
+            data={activeData}
+            onOpenUpload={() => setUploadOpen(true)}
+            onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
+          />
+        )}
+        {tab === 'arena' && (
+          <PartyArena
+            data={activeData}
+            points={points}
+            streak={streak}
+            onResolvePred={handleResolvePred}
+            onAwardPoints={handleAwardPoints}
+          />
         )}
       </main>
 

@@ -1,7 +1,6 @@
 # CineSquad — Letterboxd Squad Analytics, Wrapped & Predictions
 
-Live App: **https://srikarr3.github.io/cinesquad/**  
-Private Admin & DE Studio: **https://srikarr3.github.io/cinesquad/admin.html**
+Live App: **https://srikarr3.github.io/cinesquad/**
 
 CineSquad turns Letterboxd watch histories into a friend-group cinema universe: **Z-score calibrated archetypes**, **Taste Twins**, **Trendsetter Influence Graphs**, **shareable Wrapped posters**, and **data-driven prediction games**—hosted for **$0** on GitHub Pages with a **DuckDB + Parquet Medallion Lakehouse**.
 
@@ -9,7 +8,7 @@ CineSquad turns Letterboxd watch histories into a friend-group cinema universe: 
 
 ## What Was Built
 
-### 1. End-User Web App (`web/`)
+### 1. Web App (`web/`)
 - **Squad Overview**: Friend cinema profiles, rating strictness vs. IMDb, **Biggest Disagreements** hall of fame, and filterable **Recent Diary & Reviews** with expandable long reviews (`Read more / Show less`) and `Batch` badges.
 - **Cinema Wrapped**: Swipeable story cards for the full squad or individual friends with one-click `1080×1080` **Export PNG** posters.
 - **Taste & Influence**: Z-score cosine **Taste Twins** similarity matrix, interactive SVG **Trendsetter Map** (excluding bulk backlog days), and monthly watch velocity chart.
@@ -26,12 +25,7 @@ CineSquad turns Letterboxd watch histories into a friend-group cinema universe: 
   - **1-Click Share Link (`#share=...`)**, **Download Snapshot (`.cinesquad.json`)**, and **Username RSS XML Paste**.
 - **Design System**: Editorial Cream (`#F3EEE3`), Ink Black (`#111111`), and Burnt Orange (`#D9541E`) palette with Light / Dark / System theme toggle.
 
-### 2. Separate Admin & DE Studio (`web/admin.html`)
-- Dedicated URL (`/cinesquad/admin.html` or `?admin=1`) hidden from regular users' navigation bar.
-- Combine collected friends' `.zip` or `.cinesquad.json` files and click **Export `squad_lakehouse.json`** to update the site's default squad bundle.
-- Inspect the **$0 Medallion Lakehouse** Parquet inventory, DuckDB SQL models, and interactive `silver_fact_watches` explorer.
-
-### 3. Data Engineering Pipeline (`pipeline/`)
+### 2. Data Engineering Pipeline (`pipeline/`)
 - **`pipeline/generate_demo_data.py`**: Generates Bronze Letterboxd CSV exports for 4 demo personas (`arjun`, `maya`, `kabir`, `zoya`) plus an 85-film enriched catalog (`movies_catalog.csv`).
 - **`pipeline/enrich_imdb.py`**: Handles IMDb TSV `\N` nulls, `isAdult` filtering, Unicode accent/punctuation normalization, and `±1` year premiere-vs-theatrical matching without colliding across remakes.
 - **`pipeline/ingest_rss.py`**: Pulls recent public Letterboxd RSS logs (`https://letterboxd.com/<username>/rss/`) into Bronze CSVs.
@@ -70,5 +64,5 @@ npm run dev
 ```
 
 ### GitHub Pages Deployment
-- Configured via `.github/workflows/deploy.yml` and `web/vite.config.ts` (`base: './'`, multi-entry `index.html` + `admin.html`).
+- Configured via `.github/workflows/deploy.yml` and `web/vite.config.ts`.
 - Pushing to `main` automatically builds `web/` and deploys to `https://srikarr3.github.io/cinesquad/`.

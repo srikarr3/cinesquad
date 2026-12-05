@@ -69,10 +69,10 @@ export default function DeLakehouseLab({ data, metrics, onOpenUpload }: Props) {
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div>
             <h2 className="card-title" style={{ fontSize: '1.25rem' }}>
-              <Shield size={19} color="var(--accent)" /> Private Admin &amp; DE Studio
+              <Shield size={19} color="var(--accent)" /> Private Studio &amp; DE Lab
             </h2>
             <p className="card-sub" style={{ marginBottom: 0 }}>
-              Dedicated admin route (<code>admin.html</code> or <code>?admin=1</code>). Combine friends’ ZIPs or <code>.cinesquad.json</code> snapshots and export to <code>web/public/data/squad_lakehouse.json</code>.
+              Combine collected ZIPs, <code>.cinesquad.json</code> snapshots, and share links, inspect all logs, and export <code>squad_lakehouse.json</code>.
             </p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
