@@ -1,0 +1,84 @@
+{
+  "mode": "demo",
+  "generated_at": "2026-12-05T16:28:02.417691Z",
+  "squad_size": 4,
+  "total_watches": 149,
+  "total_watchlist_items": 49,
+  "total_movies": 85,
+  "catalog_match_pct": 100.0,
+  "lakehouse_tables": [
+    {
+      "layer": "Gold",
+      "table": "influence_graph",
+      "path": "data/gold/influence_graph.parquet",
+      "rows": 12,
+      "size_kb": 1.39
+    },
+    {
+      "layer": "Gold",
+      "table": "monthly_vibe",
+      "path": "data/gold/monthly_vibe.parquet",
+      "rows": 42,
+      "size_kb": 1.12
+    },
+    {
+      "layer": "Gold",
+      "table": "spicy_disagreements",
+      "path": "data/gold/spicy_disagreements.parquet",
+      "rows": 12,
+      "size_kb": 2.43
+    },
+    {
+      "layer": "Gold",
+      "table": "taste_similarity",
+      "path": "data/gold/taste_similarity.parquet",
+      "rows": 6,
+      "size_kb": 1.4
+    },
+    {
+      "layer": "Gold",
+      "table": "user_stats",
+      "path": "data/gold/user_stats.parquet",
+      "rows": 4,
+      "size_kb": 4.05
+    },
+    {
+      "layer": "Silver",
+      "table": "dim_movies",
+      "path": "data/silver/dim_movies.parquet",
+      "rows": 85,
+      "size_kb": 10.49
+    },
+    {
+      "layer": "Silver",
+      "table": "fact_watches",
+      "path": "data/silver/fact_watches.parquet",
+      "rows": 149,
+      "size_kb": 19.72
+    },
+    {
+      "layer": "Silver",
+      "table": "fact_watchlist",
+      "path": "data/silver/fact_watchlist.parquet",
+      "rows": 49,
+      "size_kb": 7.16
+    }
+  ],
+  "sql_showcase": [
+    {
+      "title": "Z-Score Rating Calibration (Harshness Normalization)",
+      "description": "Normalizes a harsh 2.8\u2605 critic against a generous 4.4\u2605 hypebeast before computing taste similarity.",
+      "sql": "SELECT user_id,\n  ROUND((rating - AVG(rating) OVER (PARTITION BY user_id))\n  / GREATEST(STDDEV_POP(rating) OVER (PARTITION BY user_id), 0.35), 3) AS z_score\nFROM silver_fact_watches;"
+    },
+    {
+      "title": "Temporal Influence Graph (Trendsetter Detection)",
+      "description": "Self-joins diary timestamps to find who triggers friends to watch the same film within 1\u201321 days.",
+      "sql": "SELECT a.user_id AS influencer, b.user_id AS follower,\n  COUNT(*) AS influenced_count, ROUND(AVG(DATE_DIFF('day', a.watched_date, b.watched_date)), 1) AS avg_lag\nFROM silver_fact_watches a\nJOIN silver_fact_watches b ON a.movie_key = b.movie_key\n  AND DATE_DIFF('day', a.watched_date, b.watched_date) BETWEEN 1 AND 21\nGROUP BY 1, 2 ORDER BY 3 DESC;"
+    },
+    {
+      "title": "Group Compromise Watchlist Scorer",
+      "description": "Balances minimum-member happiness, multi-watchlist overlap, and genre Z-score affinity.",
+      "sql": "SELECT title, compromise_score, watchlist_users, reason\nFROM gold_movie_night_picks\nORDER BY compromise_score DESC LIMIT 5;"
+    }
+  ]
+}

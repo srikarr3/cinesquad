@@ -1,0 +1,328 @@
+import { useEffect, useState } from 'react'
+import { Flame, GitBranch, Monitor, Moon, Sparkles, Sun, Upload, Users } from 'lucide-react'
+import DeLakehouseLab from './components/DeLakehouseLab'
+import PartyArena from './components/PartyArena'
+import SquadOverview from './components/SquadOverview'
+import TasteAndInfluence from './components/TasteAndInfluence'
+import UploadSquadModal, { type StagedFriend } from './components/UploadSquadModal'
+import WrappedDeck from './components/WrappedDeck'
+import type { PipelineMetrics, SquadLakehouse } from './types'
+import {
+  buildSquadFromBundles,
+  decodeBundleFromHash,
+  lakehouseUserToBundle,
+  type UserSnapshotBundle,
+} from './utils/zipIngest'
+
+type Tab = 'squad' | 'wrapped' | 'taste' | 'arena'
+type ThemeMode = 'light' | 'dark' | 'system'
+
+function isAdminRoute(): boolean {
+  const params = new URLSearchParams(window.location.search)
+  return (
+    params.get('admin') === '1' ||
+    params.get('de') === '1' ||
+    window.location.hash === '#admin' ||
+    window.location.hash === '#de'
+  )
+}
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>('squad')
+  const [adminMode, setAdminMode] = useState<boolean>(() => isAdminRoute())
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem('cinesquad-theme')
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
+  })
+
+  const [demoData, setDemoData] = useState<SquadLakehouse | null>(null)
+  const [activeData, setActiveData] = useState<SquadLakehouse | null>(null)
+  const [metrics, setMetrics] = useState<PipelineMetrics | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const [points, setPoints] = useState<number>(500)
+  const [streak, setStreak] = useState<number>(0)
+  const [toast, setToast] = useState<string | null>(null)
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [stagedFriends, setStagedFriends] = useState<StagedFriend[]>([])
+
+  useEffect(() => {
+    const onHashChange = () => setAdminMode(isAdminRoute())
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  useEffect(() => {
+    if (theme === 'system') {
+      document.documentElement.removeAttribute('data-theme')
+      localStorage.removeItem('cinesquad-theme')
+    } else {
+      document.documentElement.setAttribute('data-theme', theme)
+      localStorage.setItem('cinesquad-theme', theme)
+    }
+  }, [theme])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && uploadOpen) {
+        setUploadOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [uploadOpen])
+
+  const showToast = (msg: string) => {
+    setToast(msg)
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev))
+    }, 4000)
+  }
+
+  useEffect(() => {
+    Promise.all([
+      fetch('./data/squad_lakehouse.json').then((r) => {
+        if (!r.ok) throw new Error('Failed to load squad data')
+        return r.json()
+      }),
+      fetch('./data/pipeline_metrics.json').then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([squad, pipeMetrics]: [SquadLakehouse, PipelineMetrics | null]) => {
+        setDemoData(squad)
+        setMetrics(pipeMetrics)
+
+        const sharedBundle = decodeBundleFromHash(window.location.hash)
+        if (sharedBundle) {
+          const id = `shared-${Date.now()}`
+          setStagedFriends([{ id, bundle: sharedBundle }])
+          setActiveData(buildSquadFromBundles([sharedBundle], squad.movies))
+          showToast(`Loaded ${sharedBundle.name}’s shared card! Upload your ZIP to compare.`)
+        } else {
+          setActiveData(squad)
+        }
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+  }, [])
+
+  const handleAwardPoints = (delta: number, message: string) => {
+    setPoints((p) => Math.max(0, p + delta))
+    showToast(message)
+  }
+
+  const handleResolvePred = (won: boolean, delta: number, message: string) => {
+    setPoints((p) => Math.max(0, p + delta))
+    setStreak((s) => (won ? s + 1 : 0))
+    showToast(message)
+  }
+
+  const handleLaunchBundles = (bundles: UserSnapshotBundle[], includeCritics: boolean) => {
+    if (!bundles.length || !demoData) return
+    setImporting(true)
+    try {
+      const finalBundles = includeCritics
+        ? [...bundles, ...demoData.user_stats.map((u) => lakehouseUserToBundle(demoData, u.user_id))]
+        : bundles
+      const imported = buildSquadFromBundles(finalBundles, demoData.movies)
+      setActiveData(imported)
+      setUploadOpen(false)
+      if (imported.user_stats.length === 1) {
+        const u = imported.user_stats[0]
+        showToast(`Loaded ${u.display_name} (${u.total_watches} logs) vs. IMDb!`)
+      } else {
+        showToast(`Loaded ${imported.user_stats.length} profiles (${imported.all_watches.length} logs)!`)
+      }
+    } catch (err) {
+      showToast(`Import failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  const handleCompareWithBuiltInCritics = () => {
+    if (!demoData || stagedFriends.length === 0) return
+    handleLaunchBundles(
+      stagedFriends.map((s) => s.bundle),
+      true,
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="app-shell">
+        <div className="card card-ink-border">
+          <h2>Unable to load squad data</h2>
+          <p className="card-sub">{error}</p>
+          <button className="btn btn-primary" onClick={() => window.location.reload()}>
+            Retry
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!activeData) {
+    return (
+      <div className="app-shell">
+        <div className="card card-ink-border" style={{ textAlign: 'center', padding: 48 }}>
+          <h2 className="serif" style={{ fontSize: '2.2rem', margin: 0 }}>Loading CineSquad…</h2>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-mark" aria-hidden="true">C</div>
+          <div>
+            <div className="brand-title">CineSquad</div>
+            <div className="brand-sub">Squad Cinema · Wrapped · Games</div>
+          </div>
+        </div>
+
+        <nav className="nav-tabs" role="tablist" aria-label="Primary sections">
+          {(
+            [
+              { id: 'squad', label: 'Squad', icon: <Users size={15} /> },
+              { id: 'wrapped', label: 'Wrapped', icon: <Sparkles size={15} /> },
+              { id: 'taste', label: 'Taste & Influence', icon: <GitBranch size={15} /> },
+              { id: 'arena', label: 'Preds & Games', icon: <Flame size={15} /> },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              role="tab"
+              aria-selected={!adminMode && tab === item.id}
+              className={`nav-tab ${!adminMode && tab === item.id ? 'active' : ''}`}
+              onClick={() => {
+                if (adminMode) {
+                  window.history.replaceState(null, '', window.location.pathname)
+                  setAdminMode(false)
+                }
+                setTab(item.id)
+              }}
+            >
+              {item.icon} {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="topbar-actions">
+          <div className="theme-toggle" role="radiogroup" aria-label="Color theme">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={theme === 'light'}
+              title="Cream Paper (Light)"
+              className={`theme-toggle-btn ${theme === 'light' ? 'active' : ''}`}
+              onClick={() => setTheme('light')}
+            >
+              <Sun size={14} />
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={theme === 'dark'}
+              title="Ink Black (Dark)"
+              className={`theme-toggle-btn ${theme === 'dark' ? 'active' : ''}`}
+              onClick={() => setTheme('dark')}
+            >
+              <Moon size={14} />
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={theme === 'system'}
+              title="System Theme"
+              className={`theme-toggle-btn ${theme === 'system' ? 'active' : ''}`}
+              onClick={() => setTheme('system')}
+            >
+              <Monitor size={14} />
+            </button>
+          </div>
+
+          <span className="points-pill" aria-label={`${points} Vibe Points`}>
+            ✨ {points} pts
+          </span>
+
+          {activeData.meta.mode !== 'demo' && demoData && (
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                setActiveData(demoData)
+                setStagedFriends([])
+                if (window.location.hash.includes('share=')) {
+                  window.history.replaceState(null, '', window.location.pathname)
+                }
+                showToast('Switched back to Demo Squad.')
+              }}
+            >
+              Reset Demo
+            </button>
+          )}
+
+          <button className="btn btn-sm btn-primary" onClick={() => setUploadOpen(true)}>
+            <Upload size={14} /> {activeData.meta.mode === 'demo' ? 'Upload ZIPs' : 'Manage Squad'}
+          </button>
+        </div>
+      </header>
+
+      <main>
+        {adminMode ? (
+          <DeLakehouseLab
+            data={activeData}
+            metrics={metrics}
+            onOpenUpload={() => setUploadOpen(true)}
+          />
+        ) : (
+          <>
+            {tab === 'squad' && (
+              <SquadOverview
+                data={activeData}
+                onAwardPoints={handleAwardPoints}
+                onOpenGames={() => setTab('arena')}
+                onOpenUpload={() => setUploadOpen(true)}
+                onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
+              />
+            )}
+            {tab === 'wrapped' && <WrappedDeck data={activeData} onAwardPoints={handleAwardPoints} />}
+            {tab === 'taste' && (
+              <TasteAndInfluence
+                data={activeData}
+                onOpenUpload={() => setUploadOpen(true)}
+                onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
+              />
+            )}
+            {tab === 'arena' && (
+              <PartyArena
+                data={activeData}
+                points={points}
+                streak={streak}
+                onResolvePred={handleResolvePred}
+                onAwardPoints={handleAwardPoints}
+              />
+            )}
+          </>
+        )}
+      </main>
+
+      <UploadSquadModal
+        open={uploadOpen}
+        importing={importing}
+        staged={stagedFriends}
+        onChangeStaged={setStagedFriends}
+        onSubmit={handleLaunchBundles}
+        onClose={() => setUploadOpen(false)}
+        onNotify={showToast}
+      />
+
+      {toast && (
+        <div className="confetti-toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}

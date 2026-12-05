@@ -1,0 +1,303 @@
+import { useMemo } from 'react'
+import { Calendar, GitBranch, HeartHandshake, Upload } from 'lucide-react'
+import type { SquadLakehouse, UserStat } from '../types'
+
+interface Props {
+  data: SquadLakehouse
+  onOpenUpload: () => void
+  onCompareWithCritics?: () => void
+}
+
+export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCritics }: Props) {
+  const userMap = useMemo(() => {
+    const m = new Map<string, UserStat>()
+    data.user_stats.forEach((u) => m.set(u.user_id, u))
+    return m
+  }, [data.user_stats])
+
+  const nodePositions = useMemo(() => {
+    const users = data.user_stats
+    const cx = 220
+    const cy = 155
+    const r = 102
+    const map = new Map<string, { x: number; y: number; user: UserStat }>()
+    users.forEach((u, idx) => {
+      const angle = (idx / Math.max(users.length, 1)) * Math.PI * 2 - Math.PI / 2
+      map.set(u.user_id, {
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle),
+        user: u,
+      })
+    })
+    return map
+  }, [data.user_stats])
+
+  const monthlyTotals = useMemo(() => {
+    const m = new Map<string, number>()
+    data.monthly_vibe.forEach((row) => {
+      m.set(row.watch_month, (m.get(row.watch_month) ?? 0) + row.watches)
+    })
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [data.monthly_vibe])
+
+  const maxMonthWatches = Math.max(...monthlyTotals.map((m) => m[1]), 1)
+  const soloImdb = data.solo_imdb
+
+  return (
+    <div className="section">
+      <div className="grid-2">
+        {/* Taste Compatibility Matrix OR Solo vs IMDb */}
+        <div className="card card-ink-border">
+          <h2 className="card-title">
+            <HeartHandshake size={18} color="var(--accent)" />{' '}
+            {soloImdb ? 'You vs. IMDb Taste Match' : 'Taste Twins'}
+          </h2>
+          <p className="card-sub">
+            {soloImdb
+              ? 'How closely your ratings line up with global IMDb averages.'
+              : 'How closely each pair of friends rates overlapping films—adjusted for strict vs. generous raters.'}
+          </p>
+
+          {soloImdb ? (
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 12,
+                  background: 'var(--bg-recessed)',
+                  border: '1px solid var(--border-hairline)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <strong>{data.user_stats[0]?.display_name} &amp; 🌐 IMDb Crowd</strong>
+                  <span style={{ fontWeight: 800, color: 'var(--accent-text)' }}>{soloImdb.agreement_pct}%</span>
+                </div>
+                <div className="bar-track">
+                  <div className="bar-fill" style={{ width: `${soloImdb.agreement_pct}%`, background: 'var(--accent)' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  <span>Your avg: <strong style={{ color: 'var(--text-primary)' }}>{soloImdb.avg_user_rating}★</strong></span>
+                  <span>IMDb avg: <strong style={{ color: 'var(--text-primary)' }}>{soloImdb.avg_imdb_rating}★</strong></span>
+                  <span>Matched titles: <strong style={{ color: 'var(--text-primary)' }}>{soloImdb.matched_count}</strong></span>
+                </div>
+              </div>
+              {soloImdb.splits.slice(0, 3).map((s) => (
+                <div className="stat-row" key={s.movie_key}>
+                  <span><strong>{s.title}</strong> ({s.year})</span>
+                  <span className="star-text">You {s.user_rating}★ vs IMDb {s.global_rating}★</span>
+                </div>
+              ))}
+            </div>
+          ) : data.taste_similarity.length === 0 ? (
+            <div className="empty-state">
+              Load at least 2 friends with shared films to compare taste compatibility.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {data.taste_similarity.map((pair) => {
+                const ua = userMap.get(pair.user_a)
+                const ub = userMap.get(pair.user_b)
+                const barColor = pair.similarity_pct >= 60 ? 'var(--accent)' : 'var(--bg-inverse)'
+                return (
+                  <div
+                    key={`${pair.user_a}-${pair.user_b}`}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 12,
+                      background: 'var(--bg-recessed)',
+                      border: '1px solid var(--border-hairline)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <span style={{ fontWeight: 700 }}>
+                        {ua?.avatar} {ua?.display_name} &amp; {ub?.avatar} {ub?.display_name}
+                        <span style={{ color: 'var(--text-muted)', fontWeight: 400, marginLeft: 8, fontSize: '0.8rem' }}>
+                          ({pair.shared_count} shared)
+                        </span>
+                      </span>
+                      <span style={{ fontWeight: 800, color: pair.similarity_pct >= 60 ? 'var(--accent-text)' : 'var(--text-primary)' }}>
+                        {pair.similarity_pct}%
+                      </span>
+                    </div>
+                    <div className="bar-track">
+                      <div className="bar-fill" style={{ width: `${pair.similarity_pct}%`, background: barColor }} />
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <span>Shared Love: <strong style={{ color: 'var(--text-primary)' }}>{pair.biggest_love_title}</strong></span>
+                      <span>Split: <strong style={{ color: 'var(--accent-text)' }}>{pair.biggest_beef_title} ({pair.biggest_beef_gap}★)</strong></span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Temporal Influence Graph */}
+        <div className="card card-ink-border">
+          <h2 className="card-title">
+            <GitBranch size={18} color="var(--accent)" /> Trendsetter Map
+          </h2>
+          <p className="card-sub">
+            Arrows point from who watched a film first to friends who watched it within 3 weeks (ignoring bulk backlog logs).
+          </p>
+
+          {soloImdb ? (
+            <div className="empty-state" style={{ padding: '42px 20px' }}>
+              <p style={{ margin: '0 0 12px', fontWeight: 600 }}>
+                Add a friend’s ZIP—or compare your ratings against our 4 built-in critics right now.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+                <button className="btn btn-primary" onClick={onOpenUpload}>
+                  <Upload size={15} /> Add Friend ZIP
+                </button>
+                {onCompareWithCritics && (
+                  <button className="btn" onClick={onCompareWithCritics}>
+                    🎭 Compare vs. Critics
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  background: '#111111',
+                  borderRadius: 14,
+                  border: '1.5px solid var(--border-strong)',
+                  padding: 8,
+                }}
+              >
+                <svg width="440" height="310" viewBox="0 0 440 310" style={{ maxWidth: '100%', height: 'auto' }}>
+                  <defs>
+                    <marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                      <path d="M0,0 L8,4 L0,8 Z" fill="#D9541E" />
+                    </marker>
+                  </defs>
+                  {data.influence_graph.slice(0, 8).map((edge, idx) => {
+                    const from = nodePositions.get(edge.influencer_id)
+                    const to = nodePositions.get(edge.follower_id)
+                    if (!from || !to) return null
+                    const dx = to.x - from.x
+                    const dy = to.y - from.y
+                    const len = Math.hypot(dx, dy) || 1
+                    const sx = from.x + (dx / len) * 28
+                    const sy = from.y + (dy / len) * 28
+                    const ex = to.x - (dx / len) * 32
+                    const ey = to.y - (dy / len) * 32
+                    return (
+                      <g key={idx}>
+                        <line
+                          x1={sx}
+                          y1={sy}
+                          x2={ex}
+                          y2={ey}
+                          stroke="#D9541E"
+                          strokeOpacity={Math.min(0.95, 0.35 + edge.influenced_count * 0.14)}
+                          strokeWidth={Math.min(5, 1.4 + edge.influenced_count * 0.65)}
+                          markerEnd="url(#arrow-orange)"
+                        />
+                      </g>
+                    )
+                  })}
+
+                  {[...nodePositions.values()].map(({ x, y, user }) => {
+                    const labelAbove = y < 155
+                    return (
+                      <g key={user.user_id} transform={`translate(${x}, ${y})`}>
+                        <circle r="24" fill="#F3EEE3" stroke="#D9541E" strokeWidth="3" />
+                        <text textAnchor="middle" dy="6" fontSize="18">
+                          {user.avatar}
+                        </text>
+                        <text
+                          textAnchor="middle"
+                          y={labelAbove ? -33 : 40}
+                          fill="#F3EEE3"
+                          fontSize="12"
+                          fontWeight="700"
+                        >
+                          {user.display_name}
+                        </text>
+                      </g>
+                    )
+                  })}
+                </svg>
+              </div>
+
+              {data.influence_graph.length === 0 ? (
+                <div className="empty-state" style={{ marginTop: 14 }}>
+                  No follow-on watches detected within a 1–21 day window yet.
+                </div>
+              ) : (
+                <div style={{ marginTop: 14, display: 'grid', gap: 6 }}>
+                  {data.influence_graph.slice(0, 5).map((e, i) => (
+                    <div className="stat-row" key={i}>
+                      <span>
+                        <strong>{userMap.get(e.influencer_id)?.display_name}</strong> →{' '}
+                        <strong>{userMap.get(e.follower_id)?.display_name}</strong>
+                        <span style={{ color: 'var(--text-muted)', marginLeft: 8, fontSize: '0.78rem' }}>
+                          ({e.sample_titles})
+                        </span>
+                      </span>
+                      <span className="badge badge-accent">
+                        {e.influenced_count}× · ~{e.avg_lag_days}d lag
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Monthly Watch Rhythm */}
+      <div className="card card-ink-border section">
+        <h2 className="card-title">
+          <Calendar size={18} color="var(--accent)" /> Monthly Activity
+        </h2>
+        <p className="card-sub">
+          Total films logged each month.
+        </p>
+        {monthlyTotals.length === 0 ? (
+          <div className="empty-state">No dated watch logs available yet.</div>
+        ) : (
+          <div style={{ width: '100%', overflowX: 'auto' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${monthlyTotals.length}, minmax(26px, 1fr))`,
+                gap: 6,
+                alignItems: 'end',
+                height: 185,
+                paddingTop: 18,
+              }}
+            >
+              {monthlyTotals.map(([month, count]) => {
+                const pct = Math.round((count / maxMonthWatches) * 100)
+                return (
+                  <div key={month} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
+                    <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--accent-text)', fontWeight: 700 }}>{count}</span>
+                    <div
+                      style={{
+                        width: '100%',
+                        maxWidth: 44,
+                        height: `${Math.max(12, pct)}%`,
+                        borderRadius: '8px 8px 3px 3px',
+                        background: pct >= 75 ? 'var(--accent)' : 'var(--bg-inverse)',
+                        border: '1px solid var(--border-strong)',
+                      }}
+                    />
+                    <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{month.slice(5)}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
