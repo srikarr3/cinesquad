@@ -8,6 +8,7 @@ import {
   buildSquadFromBundles,
   decodeBundlesFromHash,
   lakehouseUserToBundle,
+  resolveShortShareUrl,
   type UserSnapshotBundle,
 } from './utils/zipIngest'
 import './styles.css'
@@ -113,12 +114,23 @@ function AdminApp() {
       .map((s) => s.trim())
       .filter(Boolean)
     const decoded: UserSnapshotBundle[] = []
+    let sawUnexpandedShortLink = false
     for (const line of lines) {
-      const list = await decodeBundlesFromHash(line, demoData.movies)
+      let target = line
+      if (/^https?:\/\/is\.gd\//i.test(line)) {
+        const expanded = await resolveShortShareUrl(line)
+        if (expanded) target = expanded
+        else sawUnexpandedShortLink = true
+      }
+      const list = await decodeBundlesFromHash(target, demoData.movies)
       decoded.push(...list)
     }
     if (!decoded.length) {
-      showToast('No valid share links (#u=, #sq=, or #s=) found in pasted text.')
+      showToast(
+        sawUnexpandedShortLink
+          ? 'Open the is.gd short link in a browser tab first, then copy the expanded #sq=/#u= URL.'
+          : 'No valid share links (#u=, #sq=, or #s=) found in pasted text.',
+      )
       return
     }
     const existing = stagedFriends.map((s) => s.bundle)

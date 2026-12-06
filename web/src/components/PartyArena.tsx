@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import type { SquadLakehouse, UserStat } from '../types'
-import { encodeCustomPredLink, type ShareablePredPayload } from '../utils/zipIngest'
+import { encodeCustomPredShareDetails, type ShareablePredPayload } from '../utils/zipIngest'
 import ReviewText from './ReviewText'
 
 interface Props {
@@ -31,6 +31,7 @@ interface Props {
   onAwardPoints: (delta: number, message: string) => void
   onBuyPerk: (id: string, cost: number, label: string) => void
   onTogglePerk: (id: string, label: string) => void
+  onShareFallback?: (url: string) => void
 }
 
 interface CustomPred {
@@ -58,6 +59,7 @@ export default function PartyArena({
   onAwardPoints,
   onBuyPerk,
   onTogglePerk,
+  onShareFallback,
 }: Props) {
   const [gameMode, setGameMode] = useState<'guess-rating' | 'squad-imdb' | 'review-roast' | 'movie-night' | 'custom-pred'>(
     () => (incomingPred ? 'custom-pred' : 'guess-rating'),
@@ -340,7 +342,7 @@ export default function PartyArena({
   }
 
   const shareCustomPred = async (cp: CustomPred) => {
-    const link = encodeCustomPredLink({
+    const res = await encodeCustomPredShareDetails({
       v: 1,
       q: cp.question,
       by: cp.author,
@@ -348,10 +350,11 @@ export default function PartyArena({
       side: cp.side,
     })
     try {
-      await navigator.clipboard.writeText(link)
-      onAwardPoints(0, `Copied short Pred Link! (${link.length} chars)`)
+      await navigator.clipboard.writeText(res.url)
+      onAwardPoints(0, `Copied short Pred Link! (${res.url.length} chars)`)
     } catch {
-      onAwardPoints(0, 'Copy failed — check browser clipboard permissions.')
+      onShareFallback?.(res.url)
+      onAwardPoints(0, `Pred Link ready (${res.url.length} chars) — tap Copy!`)
     }
   }
 

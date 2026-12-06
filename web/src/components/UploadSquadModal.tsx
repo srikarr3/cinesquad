@@ -3,9 +3,7 @@ import { Copy, Download, HelpCircle, Plus, Rss, Trash2, Upload, UserPlus, Users,
 import type { MovieDim } from '../types'
 import {
   defaultNameFromFile,
-  encodeBundleShareLink,
-  encodeSquadShareLink,
-  MAX_SHARE_WATCHES_PER_USER,
+  encodeSquadShareLinkDetails,
   parseInputToBundle,
   parseRssXmlToBundle,
   type UserSnapshotBundle,
@@ -25,6 +23,7 @@ interface Props {
   onSubmit: (bundles: UserSnapshotBundle[], includeCritics: boolean) => void
   onClose: () => void
   onNotify: (msg: string) => void
+  onShareFallback?: (url: string) => void
 }
 
 export default function UploadSquadModal({
@@ -36,6 +35,7 @@ export default function UploadSquadModal({
   onSubmit,
   onClose,
   onNotify,
+  onShareFallback,
 }: Props) {
   const [nextName, setNextName] = useState('')
   const [showGuide, setShowGuide] = useState(true)
@@ -105,16 +105,19 @@ export default function UploadSquadModal({
   }
 
   const copyShareLink = async (bundle: UserSnapshotBundle) => {
+    const res = await encodeSquadShareLinkDetails([bundle], catalogMovies)
     try {
-      const link = await encodeBundleShareLink(bundle, catalogMovies)
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(res.url)
       onNotify(
-        bundle.watches.length > MAX_SHARE_WATCHES_PER_USER
-          ? `Copied share link for ${bundle.name} (${link.length} chars, latest ${MAX_SHARE_WATCHES_PER_USER} logs; download snapshot for all ${bundle.watches.length}).`
-          : `Copied short share link for ${bundle.name}! (${link.length} chars)`,
+        res.shortened
+          ? `Copied short link for ${bundle.name} (${res.url.length} chars): ${res.url}`
+          : res.clipped
+            ? `Copied compact link for ${bundle.name} (${res.url.length} chars, trimmed oldest — download snapshot for full archive).`
+            : `Copied short share link for ${bundle.name}! (${res.url.length} chars)`,
       )
     } catch {
-      onNotify('Clipboard unavailable — use Download Snapshot instead.')
+      onShareFallback?.(res.url)
+      onNotify(`Short link ready (${res.url.length} chars) — tap Copy!`)
     }
   }
 
@@ -358,18 +361,20 @@ export default function UploadSquadModal({
                 className="btn btn-sm"
                 title="Copy short squad share link (ratings, dates & watchlist; download snapshots for full reviews)"
                 onClick={async () => {
+                  const bundles = staged.map((s) => s.bundle)
+                  const res = await encodeSquadShareLinkDetails(bundles, catalogMovies)
                   try {
-                    const bundles = staged.map((s) => s.bundle)
-                    const link = await encodeSquadShareLink(bundles, catalogMovies)
-                    await navigator.clipboard.writeText(link)
-                    const clipped = bundles.some((b) => b.watches.length > MAX_SHARE_WATCHES_PER_USER)
+                    await navigator.clipboard.writeText(res.url)
                     onNotify(
-                      clipped
-                        ? `Copied Squad Share Link (${link.length} chars, latest ${MAX_SHARE_WATCHES_PER_USER} logs/person).`
-                        : `Copied Squad Share Link for ${staged.length} friends! (${link.length} chars)`,
+                      res.shortened
+                        ? `Copied short Squad link (${res.url.length} chars): ${res.url}`
+                        : res.clipped
+                          ? `Copied Squad link (${res.url.length} chars, trimmed oldest logs — download snapshots for full archive).`
+                          : `Copied Squad Share Link for ${staged.length} friends! (${res.url.length} chars)`,
                     )
                   } catch {
-                    onNotify('Clipboard unavailable — use individual snapshot download.')
+                    onShareFallback?.(res.url)
+                    onNotify(`Squad link ready (${res.url.length} chars) — tap Copy!`)
                   }
                 }}
               >

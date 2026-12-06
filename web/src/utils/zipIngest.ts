@@ -451,10 +451,23 @@ function encodeBoundedUtf8(te: TextEncoder, text: string, maxBytes: number): Uin
   return encoded
 }
 
+interface EncodePassLimits {
+  maxWatches: number
+  maxReviews: number
+  reviewMaxChars: number
+}
+
+const DEFAULT_ENCODE_LIMITS: EncodePassLimits = {
+  maxWatches: MAX_SHARE_WATCHES_PER_USER,
+  maxReviews: 32,
+  reviewMaxChars: 180,
+}
+
 function encodeBundlesBinary(
   bundles: UserSnapshotBundle[],
   idxByKey: Map<string, number>,
   includeCritics = false,
+  limits: EncodePassLimits = DEFAULT_ENCODE_LIMITS,
 ): Uint8Array {
   const te = new TextEncoder()
   const flags = includeCritics ? 1 : 0
@@ -464,10 +477,9 @@ function encodeBundlesBinary(
     const nameBytes = encodeBoundedUtf8(te, bundle.name.trim() || 'Friend', 48)
     chunks.push(nameBytes.length, ...nameBytes)
 
-    // Keep all uploaded watches up to MAX_SHARE_WATCHES_PER_USER in deterministic recency order
     const sorted = [...bundle.watches]
       .sort((a, b) => b.d.localeCompare(a.d) || (b.r ?? -1) - (a.r ?? -1) || a.t.localeCompare(b.t))
-      .slice(0, MAX_SHARE_WATCHES_PER_USER)
+      .slice(0, limits.maxWatches)
 
     const matched: { idx: number; meta: number; day: number; rev?: string }[] = []
     const extra: { titleBytes: Uint8Array; yearOff: number; meta: number; day: number; rev?: string }[] = []
@@ -519,15 +531,16 @@ function encodeBundlesBinary(
       chunks.push(we.yearOff & 0xff, we.titleBytes.length, ...we.titleBytes)
     })
 
-    // Prioritize up to 32 most recent reviews across BOTH matched and uncataloged films (word-safe up to 180 chars)
-    const reviewCandidates = [...matched, ...extra]
-      .map((entry, watchIdx) => ({ watchIdx, day: entry.day, rev: entry.rev ? cleanReviewText(entry.rev) : '' }))
-      .filter((c) => c.rev.length > 0)
-      .sort((a, b) => b.day - a.day)
-      .slice(0, 32)
+    const reviewCandidates = limits.maxReviews > 0
+      ? [...matched, ...extra]
+          .map((entry, watchIdx) => ({ watchIdx, day: entry.day, rev: entry.rev ? cleanReviewText(entry.rev) : '' }))
+          .filter((c) => c.rev.length > 0)
+          .sort((a, b) => b.day - a.day)
+          .slice(0, limits.maxReviews)
+      : []
     const reviewEntries = reviewCandidates.map((c) => ({
       watchIdx: c.watchIdx,
-      revBytes: encodeBoundedUtf8(te, clipAtWord(c.rev, 180), 200),
+      revBytes: encodeBoundedUtf8(te, clipAtWord(c.rev, limits.reviewMaxChars), Math.min(200, limits.reviewMaxChars + 20)),
     }))
     chunks.push(reviewEntries.length)
     reviewEntries.forEach((re) => {
@@ -748,18 +761,85 @@ function unpackBundleTuple(raw: unknown[], catalogMovies: MovieDim[]): UserSnaps
   }
 }
 
-/** Encode 1 or multiple friend bundles into a compact, readable #u=Name~... or #sq=Name1+Name2~... URL. */
-export async function encodeSquadShareLink(
+export interface ShareLinkResult {
+  url: string
+  rawUrl: string
+  rawLength: number
+  shortened: boolean
+  clipped: boolean
+}
+
+const SHARE_BUDGET_LIMIT = 4850
+const SHORTEN_THRESHOLD = 85
+
+/** Call is.gd CORS API to shorten public URLs > 85 chars down to ~20 chars. */
+export async function shortenShareUrl(rawUrl: string): Promise<{ url: string; shortened: boolean }> {
+  if (rawUrl.length <= SHORTEN_THRESHOLD) return { url: rawUrl, shortened: false }
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\b/i.test(rawUrl)) {
+    return { url: rawUrl, shortened: false }
+  }
+  const ctrl = new AbortController()
+  const timer = window.setTimeout(() => ctrl.abort(), 4500)
+  try {
+    const body = new URLSearchParams({ format: 'json', url: rawUrl }).toString()
+    const res = await fetch('https://is.gd/create.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+      signal: ctrl.signal,
+    })
+    if (!res.ok) return { url: rawUrl, shortened: false }
+    const data = (await res.json()) as { shorturl?: string }
+    if (typeof data?.shorturl === 'string' && /^https:\/\/is\.gd\/[A-Za-z0-9]+$/i.test(data.shorturl)) {
+      return { url: data.shorturl, shortened: true }
+    }
+  } catch {
+    // Offline or blocked — seamlessly fall back to compact URL
+  } finally {
+    window.clearTimeout(timer)
+  }
+  return { url: rawUrl, shortened: false }
+}
+
+/** Resolve an is.gd short URL back to its expanded CineSquad target URL when supported. */
+export async function resolveShortShareUrl(shortUrl: string): Promise<string | null> {
+  const m = shortUrl.trim().match(/^https?:\/\/is\.gd\/([A-Za-z0-9]+)/i)
+  if (!m) return null
+  const ctrl = new AbortController()
+  const timer = window.setTimeout(() => ctrl.abort(), 4000)
+  try {
+    const res = await fetch(`https://is.gd/forward.php?format=json&shorturl=${encodeURIComponent(m[1])}`, {
+      signal: ctrl.signal,
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as { url?: string }
+    return typeof data?.url === 'string' ? data.url : null
+  } catch {
+    return null
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+const ADAPTIVE_PASSES: EncodePassLimits[] = [
+  { maxWatches: MAX_SHARE_WATCHES_PER_USER, maxReviews: 32, reviewMaxChars: 180 },
+  { maxWatches: 280, maxReviews: 16, reviewMaxChars: 110 },
+  { maxWatches: 160, maxReviews: 8, reviewMaxChars: 80 },
+  { maxWatches: 90, maxReviews: 2, reviewMaxChars: 60 },
+  { maxWatches: 50, maxReviews: 0, reviewMaxChars: 0 },
+  { maxWatches: 25, maxReviews: 0, reviewMaxChars: 0 },
+]
+
+/** Encode 1 or multiple friend bundles into a compact URL and shorten via is.gd when > 85 chars on live HTTPS. */
+export async function encodeSquadShareLinkDetails(
   bundles: UserSnapshotBundle[],
   catalogMovies: MovieDim[] = [],
   options?: { includeCritics?: boolean },
-): Promise<string> {
+): Promise<ShareLinkResult> {
   const idxByKey = new Map<string, number>()
   catalogMovies.forEach((m, idx) => idxByKey.set(`${normalizeTitle(m.title)}__${m.year}`, idx))
 
   const includeCritics = !!options?.includeCritics
-  const binary = encodeBundlesBinary(bundles, idxByKey, includeCritics)
-  const token = await deflateBytesToB64Url(binary)
   const baseUrl = window.location.href.split('#')[0].split('?')[0]
   const slugNames = bundles
     .slice(0, 4)
@@ -767,7 +847,28 @@ export async function encodeSquadShareLink(
     .join('+')
   const slug = includeCritics ? `${slugNames}+Critics` : slugNames
   const prefix = bundles.length === 1 && !includeCritics ? `u=${slug}` : `sq=${slug}`
-  return `${baseUrl}#${prefix}~${token}`
+
+  let rawUrl = ''
+  let clipped = false
+  for (const pass of ADAPTIVE_PASSES) {
+    const binary = encodeBundlesBinary(bundles, idxByKey, includeCritics, pass)
+    const token = await deflateBytesToB64Url(binary)
+    rawUrl = `${baseUrl}#${prefix}~${token}`
+    clipped = bundles.some((b) => b.watches.length > pass.maxWatches)
+    if (rawUrl.length <= SHARE_BUDGET_LIMIT) break
+  }
+
+  const { url, shortened } = await shortenShareUrl(rawUrl)
+  return { url, rawUrl, rawLength: rawUrl.length, shortened, clipped }
+}
+
+export async function encodeSquadShareLink(
+  bundles: UserSnapshotBundle[],
+  catalogMovies: MovieDim[] = [],
+  options?: { includeCritics?: boolean },
+): Promise<string> {
+  const res = await encodeSquadShareLinkDetails(bundles, catalogMovies, options)
+  return res.url
 }
 
 export async function encodeBundleShareLink(
@@ -792,6 +893,11 @@ export function encodeCustomPredLink(pred: ShareablePredPayload): string {
   const q = encodeURIComponent(pred.q.trim().slice(0, 120)).replace(/%20/g, '+')
   const baseUrl = window.location.href.split('#')[0].split('?')[0]
   return `${baseUrl}#p=${by}:${pred.stake}${side}:${q}`
+}
+
+export async function encodeCustomPredShareDetails(pred: ShareablePredPayload): Promise<{ url: string; shortened: boolean }> {
+  const rawUrl = encodeCustomPredLink(pred)
+  return shortenShareUrl(rawUrl)
 }
 
 export function decodeCustomPredFromHash(hash: string): ShareablePredPayload | null {

@@ -10,9 +10,8 @@ import {
   buildSquadFromBundles,
   decodeCustomPredFromHash,
   decodeShareHashPayload,
-  encodeSquadShareLink,
+  encodeSquadShareLinkDetails,
   lakehouseUserToBundle,
-  MAX_SHARE_WATCHES_PER_USER,
   type ShareablePredPayload,
   type UserSnapshotBundle,
 } from './utils/zipIngest'
@@ -48,6 +47,7 @@ export default function App() {
   const [stagedFriends, setStagedFriends] = useState<StagedFriend[]>([])
   const [criticsAttached, setCriticsAttached] = useState(false)
   const [incomingPred, setIncomingPred] = useState<ShareablePredPayload | null>(null)
+  const [pendingShareUrl, setPendingShareUrl] = useState<string | null>(null)
   const [unlockedPerks, setUnlockedPerks] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem(UNLOCKED_PERKS_KEY)
@@ -299,24 +299,30 @@ export default function App() {
     )
   }
 
+  const copyOrShowShareUrl = async (url: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setPendingShareUrl(null)
+      showToast(label)
+    } catch {
+      setPendingShareUrl(url)
+      showToast(`Link ready (${url.length} chars) — tap Copy below!`)
+    }
+  }
+
   const handleCopyActiveShareLink = async () => {
     if (!demoData || !activeData || activeData.meta.mode === 'demo') return
     const bundles =
       stagedFriends.length > 0
         ? stagedFriends.map((s) => s.bundle)
         : activeData.user_stats.map((u) => lakehouseUserToBundle(activeData, u.user_id))
-    try {
-      const link = await encodeSquadShareLink(bundles, demoData.movies, { includeCritics: criticsAttached })
-      await navigator.clipboard.writeText(link)
-      const clipped = bundles.some((b) => b.watches.length > MAX_SHARE_WATCHES_PER_USER)
-      showToast(
-        clipped
-          ? `Copied share link (${link.length} chars, latest ${MAX_SHARE_WATCHES_PER_USER} logs/person — use .cinesquad.json for older history).`
-          : `Copied short share link (${link.length} chars) — send it to friends!`,
-      )
-    } catch {
-      showToast('Clipboard unavailable — open Manage Squad to download snapshot.')
-    }
+    const res = await encodeSquadShareLinkDetails(bundles, demoData.movies, { includeCritics: criticsAttached })
+    const msg = res.shortened
+      ? `Copied short link (${res.url.length} chars): ${res.url}`
+      : res.clipped
+        ? `Copied compact link (${res.url.length} chars, trimmed oldest logs — use .cinesquad.json for full archive).`
+        : `Copied share link (${res.url.length} chars)!`
+    await copyOrShowShareUrl(res.url, msg)
   }
 
   if (error) {
@@ -517,6 +523,7 @@ export default function App() {
             onAwardPoints={handleAwardPoints}
             onBuyPerk={handleBuyPerk}
             onTogglePerk={handleTogglePerk}
+            onShareFallback={(url) => setPendingShareUrl(url)}
           />
         )}
       </main>
@@ -530,7 +537,50 @@ export default function App() {
         onSubmit={handleLaunchBundles}
         onClose={() => setUploadOpen(false)}
         onNotify={showToast}
+        onShareFallback={(url) => setPendingShareUrl(url)}
       />
+
+      {pendingShareUrl && (
+        <div
+          className="card card-ink-border"
+          role="region"
+          aria-label="Generated share link"
+          style={{
+            position: 'fixed',
+            bottom: 68,
+            right: 20,
+            zIndex: 92,
+            maxWidth: 420,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            alignItems: 'center',
+            padding: '10px 12px',
+          }}
+        >
+          <input
+            className="input"
+            readOnly
+            value={pendingShareUrl}
+            onFocus={(e) => e.currentTarget.select()}
+            style={{ flex: '1 1 200px', minHeight: 36, fontSize: '0.8rem' }}
+          />
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() => {
+              void navigator.clipboard.writeText(pendingShareUrl)
+              showToast(`Copied share link (${pendingShareUrl.length} chars)!`)
+              setPendingShareUrl(null)
+            }}
+          >
+            Copy ({pendingShareUrl.length}c)
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => setPendingShareUrl(null)}>
+            ✕
+          </button>
+        </div>
+      )}
 
       {toast && (
         <div className="confetti-toast" role="status" aria-live="polite">
