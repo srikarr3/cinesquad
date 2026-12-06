@@ -20,6 +20,11 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
   const [scope, setScope] = useState<string>('squad')
   const [slideIdx, setSlideIdx] = useState(0)
 
+  useEffect(() => {
+    setScope('squad')
+    setSlideIdx(0)
+  }, [data.meta.generated_at, data.user_stats])
+
   const effectiveScope = data.user_stats.length === 1 ? data.user_stats[0].user_id : scope
 
   const slides: WrappedSlide[] = useMemo(() => {

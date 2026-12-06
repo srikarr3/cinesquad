@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Flame, Film, Share2, Sparkles, Upload } from 'lucide-react'
 import type { SquadLakehouse, UserStat } from '../types'
 import ReviewText from './ReviewText'
@@ -21,6 +21,12 @@ export function renderStars(rating: number | null): string {
 
 export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpenUpload, onCompareWithCritics, onShareSquad }: Props) {
   const [selectedUser, setSelectedUser] = useState<string>('all')
+  const [showAllDiary, setShowAllDiary] = useState(false)
+
+  useEffect(() => {
+    setSelectedUser('all')
+    setShowAllDiary(false)
+  }, [data.meta.generated_at, data.user_stats])
 
   const userMap = useMemo(() => {
     const m = new Map<string, UserStat>()
@@ -50,10 +56,15 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
   const soloImdb = data.solo_imdb
   const topSoloSplit = soloImdb?.splits[0]
 
-  const filteredWatches = useMemo(() => {
-    if (selectedUser === 'all') return data.recent_watches.slice(0, 18)
-    return data.all_watches.filter((w) => w.user_id === selectedUser).slice(0, 18)
-  }, [data.recent_watches, data.all_watches, selectedUser])
+  const allFilteredWatches = useMemo(() => {
+    if (selectedUser === 'all') return data.all_watches
+    return data.all_watches.filter((w) => w.user_id === selectedUser)
+  }, [data.all_watches, selectedUser])
+
+  const filteredWatches = useMemo(
+    () => (showAllDiary ? allFilteredWatches.slice(0, 200) : allFilteredWatches.slice(0, 18)),
+    [allFilteredWatches, showAllDiary],
+  )
 
   return (
     <div>
@@ -407,25 +418,35 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
             <h2 className="card-title">
               <Film size={17} color="var(--accent)" /> Recent Diary &amp; Reviews
             </h2>
-            {data.user_stats.length > 1 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <button
-                  className={`btn btn-sm ${selectedUser === 'all' ? 'btn-primary' : ''}`}
-                  onClick={() => setSelectedUser('all')}
-                >
-                  All Friends
-                </button>
-                {data.user_stats.map((u) => (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+              {data.user_stats.length > 1 && (
+                <>
                   <button
-                    key={u.user_id}
-                    className={`btn btn-sm ${selectedUser === u.user_id ? 'btn-primary' : ''}`}
-                    onClick={() => setSelectedUser(u.user_id)}
+                    className={`btn btn-sm ${selectedUser === 'all' ? 'btn-primary' : ''}`}
+                    onClick={() => setSelectedUser('all')}
                   >
-                    {u.avatar} {u.display_name}
+                    All Friends
                   </button>
-                ))}
-              </div>
-            )}
+                  {data.user_stats.map((u) => (
+                    <button
+                      key={u.user_id}
+                      className={`btn btn-sm ${selectedUser === u.user_id ? 'btn-primary' : ''}`}
+                      onClick={() => setSelectedUser(u.user_id)}
+                    >
+                      {u.avatar} {u.display_name}
+                    </button>
+                  ))}
+                </>
+              )}
+              {allFilteredWatches.length > 18 && (
+                <button
+                  className={`btn btn-sm ${showAllDiary ? 'btn-ink' : ''}`}
+                  onClick={() => setShowAllDiary((v) => !v)}
+                >
+                  {showAllDiary ? 'Show latest 18' : `Show all (${allFilteredWatches.length})`}
+                </button>
+              )}
+            </div>
           </div>
 
           {filteredWatches.length === 0 ? (

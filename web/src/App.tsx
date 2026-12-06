@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Flame, GitBranch, Monitor, Moon, Sparkles, Sun, Upload, Users } from 'lucide-react'
 import PartyArena from './components/PartyArena'
 import SquadOverview from './components/SquadOverview'
@@ -8,10 +8,11 @@ import WrappedDeck from './components/WrappedDeck'
 import type { PipelineMetrics, SquadLakehouse } from './types'
 import {
   buildSquadFromBundles,
-  decodeBundlesFromHash,
   decodeCustomPredFromHash,
+  decodeShareHashPayload,
   encodeSquadShareLink,
   lakehouseUserToBundle,
+  MAX_SHARE_WATCHES_PER_USER,
   type ShareablePredPayload,
   type UserSnapshotBundle,
 } from './utils/zipIngest'
@@ -42,6 +43,7 @@ export default function App() {
   const [uploadOpen, setUploadOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [stagedFriends, setStagedFriends] = useState<StagedFriend[]>([])
+  const [criticsAttached, setCriticsAttached] = useState(false)
   const [incomingPred, setIncomingPred] = useState<ShareablePredPayload | null>(null)
 
   useEffect(() => {
@@ -72,14 +74,14 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [uploadOpen])
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg)
     window.setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev))
     }, 4000)
-  }
+  }, [])
 
-  const persistUploadedBundles = (bundles: UserSnapshotBundle[]) => {
+  const persistUploadedBundles = useCallback((bundles: UserSnapshotBundle[]) => {
     try {
       const existingRaw = localStorage.getItem(COLLECTED_UPLOADS_KEY)
       const existing: UserSnapshotBundle[] = existingRaw ? JSON.parse(existingRaw) : []
@@ -92,7 +94,44 @@ export default function App() {
     } catch {
       // Ignore storage quota issues
     }
-  }
+  }, [])
+
+  const applyHashState = useCallback(
+    async (hash: string, squad: SquadLakehouse, fallbackToDemo = false): Promise<boolean> => {
+      const sharedPred = decodeCustomPredFromHash(hash)
+      if (sharedPred) {
+        setIncomingPred(sharedPred)
+        setTab('arena')
+        if (fallbackToDemo) setActiveData(squad)
+        showToast(`${sharedPred.by} challenged you: “${sharedPred.q}”`)
+        return true
+      }
+
+      const decoded = await decodeShareHashPayload(hash, squad.movies)
+      if (decoded.bundles.length > 0) {
+        setStagedFriends(decoded.bundles.map((b, i) => ({ id: `shared-${Date.now()}-${i}`, bundle: b })))
+        setCriticsAttached(decoded.includeCritics)
+        persistUploadedBundles(decoded.bundles)
+        const finalBundles = decoded.includeCritics
+          ? [...decoded.bundles, ...squad.user_stats.map((u) => lakehouseUserToBundle(squad, u.user_id))]
+          : decoded.bundles
+        setActiveData(buildSquadFromBundles(finalBundles, squad.movies))
+        setTab('squad')
+        showToast(
+          decoded.includeCritics
+            ? `Loaded ${decoded.bundles[0].name} + Built-In Critics!`
+            : decoded.bundles.length === 1
+              ? `Loaded ${decoded.bundles[0].name} (${decoded.bundles[0].watches.length} logs)! Upload your ZIP to compare.`
+              : `Loaded ${decoded.bundles.length} friends from share link!`,
+        )
+        return true
+      }
+
+      if (fallbackToDemo) setActiveData(squad)
+      return false
+    },
+    [persistUploadedBundles, showToast],
+  )
 
   useEffect(() => {
     Promise.all([
@@ -104,32 +143,19 @@ export default function App() {
     ])
       .then(async ([squad]: [SquadLakehouse, PipelineMetrics | null]) => {
         setDemoData(squad)
-
-        const sharedPred = decodeCustomPredFromHash(window.location.hash)
-        if (sharedPred) {
-          setIncomingPred(sharedPred)
-          setTab('arena')
-          setActiveData(squad)
-          showToast(`${sharedPred.by} challenged you: “${sharedPred.q}”`)
-          return
-        }
-
-        const sharedBundles = await decodeBundlesFromHash(window.location.hash, squad.movies)
-        if (sharedBundles.length > 0) {
-          setStagedFriends(sharedBundles.map((b, i) => ({ id: `shared-${Date.now()}-${i}`, bundle: b })))
-          persistUploadedBundles(sharedBundles)
-          setActiveData(buildSquadFromBundles(sharedBundles, squad.movies))
-          showToast(
-            sharedBundles.length === 1
-              ? `Loaded ${sharedBundles[0].name}’s shared card! Upload your ZIP to compare.`
-              : `Loaded ${sharedBundles.length} friends from share link!`,
-          )
-        } else {
-          setActiveData(squad)
-        }
+        await applyHashState(window.location.hash, squad, true)
       })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
-  }, [])
+  }, [applyHashState])
+
+  useEffect(() => {
+    if (!demoData) return
+    const onHashChange = () => {
+      void applyHashState(window.location.hash, demoData, false)
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [demoData, applyHashState])
 
   const handleAwardPoints = (delta: number, message: string) => {
     setPoints((p) => Math.max(0, p + delta))
@@ -147,6 +173,7 @@ export default function App() {
     setImporting(true)
     try {
       persistUploadedBundles(bundles)
+      setCriticsAttached(includeCritics)
       const finalBundles = includeCritics
         ? [...bundles, ...demoData.user_stats.map((u) => lakehouseUserToBundle(demoData, u.user_id))]
         : bundles
@@ -181,9 +208,14 @@ export default function App() {
         ? stagedFriends.map((s) => s.bundle)
         : activeData.user_stats.map((u) => lakehouseUserToBundle(activeData, u.user_id))
     try {
-      const link = await encodeSquadShareLink(bundles, demoData.movies)
+      const link = await encodeSquadShareLink(bundles, demoData.movies, { includeCritics: criticsAttached })
       await navigator.clipboard.writeText(link)
-      showToast(`Copied short share link (${link.length} chars) — send it to friends!`)
+      const clipped = bundles.some((b) => b.watches.length > MAX_SHARE_WATCHES_PER_USER)
+      showToast(
+        clipped
+          ? `Copied share link (${link.length} chars, latest ${MAX_SHARE_WATCHES_PER_USER} logs/person — use .cinesquad.json for older history).`
+          : `Copied short share link (${link.length} chars) — send it to friends!`,
+      )
     } catch {
       showToast('Clipboard unavailable — open Manage Squad to download snapshot.')
     }
@@ -289,6 +321,7 @@ export default function App() {
               onClick={() => {
                 setActiveData(demoData)
                 setStagedFriends([])
+                setCriticsAttached(false)
                 if (/^#?(u|sq|s|share|p|pred)=/i.test(window.location.hash)) {
                   window.history.replaceState(null, '', window.location.pathname)
                 }
@@ -312,7 +345,7 @@ export default function App() {
             onAwardPoints={handleAwardPoints}
             onOpenGames={() => setTab('arena')}
             onOpenUpload={() => setUploadOpen(true)}
-            onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
+            onCompareWithCritics={stagedFriends.length === 1 && !criticsAttached ? handleCompareWithBuiltInCritics : undefined}
             onShareSquad={activeData.meta.mode !== 'demo' ? () => void handleCopyActiveShareLink() : undefined}
           />
         )}
@@ -321,7 +354,7 @@ export default function App() {
           <TasteAndInfluence
             data={activeData}
             onOpenUpload={() => setUploadOpen(true)}
-            onCompareWithCritics={stagedFriends.length === 1 ? handleCompareWithBuiltInCritics : undefined}
+            onCompareWithCritics={stagedFriends.length === 1 && !criticsAttached ? handleCompareWithBuiltInCritics : undefined}
           />
         )}
         {tab === 'arena' && (

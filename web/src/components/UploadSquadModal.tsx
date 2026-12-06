@@ -5,6 +5,7 @@ import {
   defaultNameFromFile,
   encodeBundleShareLink,
   encodeSquadShareLink,
+  MAX_SHARE_WATCHES_PER_USER,
   parseInputToBundle,
   parseRssXmlToBundle,
   type UserSnapshotBundle,
@@ -107,7 +108,11 @@ export default function UploadSquadModal({
     try {
       const link = await encodeBundleShareLink(bundle, catalogMovies)
       await navigator.clipboard.writeText(link)
-      onNotify(`Copied short share link for ${bundle.name}! (${link.length} chars)`)
+      onNotify(
+        bundle.watches.length > MAX_SHARE_WATCHES_PER_USER
+          ? `Copied share link for ${bundle.name} (${link.length} chars, latest ${MAX_SHARE_WATCHES_PER_USER} logs; download snapshot for all ${bundle.watches.length}).`
+          : `Copied short share link for ${bundle.name}! (${link.length} chars)`,
+      )
     } catch {
       onNotify('Clipboard unavailable — use Download Snapshot instead.')
     }
@@ -354,9 +359,15 @@ export default function UploadSquadModal({
                 title="Copy short squad share link (ratings, dates & watchlist; download snapshots for full reviews)"
                 onClick={async () => {
                   try {
-                    const link = await encodeSquadShareLink(staged.map((s) => s.bundle), catalogMovies)
+                    const bundles = staged.map((s) => s.bundle)
+                    const link = await encodeSquadShareLink(bundles, catalogMovies)
                     await navigator.clipboard.writeText(link)
-                    onNotify(`Copied Squad Share Link for ${staged.length} friends! (${link.length} chars)`)
+                    const clipped = bundles.some((b) => b.watches.length > MAX_SHARE_WATCHES_PER_USER)
+                    onNotify(
+                      clipped
+                        ? `Copied Squad Share Link (${link.length} chars, latest ${MAX_SHARE_WATCHES_PER_USER} logs/person).`
+                        : `Copied Squad Share Link for ${staged.length} friends! (${link.length} chars)`,
+                    )
                   } catch {
                     onNotify('Clipboard unavailable — use individual snapshot download.')
                   }
