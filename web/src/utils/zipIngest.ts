@@ -82,6 +82,52 @@ function cleanDate(raw: string | undefined): string {
   return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '2026-01-01'
 }
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  rsquo: '’',
+  lsquo: '‘',
+  ldquo: '“',
+  rdquo: '”',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+}
+
+/** Decode HTML entities/tags from Letterboxd CSV or RSS review text cleanly. */
+export function cleanReviewText(raw: string): string {
+  if (!raw) return ''
+  return raw
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/?(p|div|blockquote|li|ul|ol|em|i|b|strong|a|span)[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const code = Number.parseInt(dec, 10)
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : ''
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const code = Number.parseInt(hex, 16)
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : ''
+    })
+    .replace(/&([a-z]+);/gi, (full, name) => NAMED_HTML_ENTITIES[name.toLowerCase()] ?? full)
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Trim long prose on a clean word boundary with ellipsis instead of cutting mid-word. */
+export function clipAtWord(text: string, maxChars: number): string {
+  const clean = text.trim()
+  if (clean.length <= maxChars) return clean
+  const slice = clean.slice(0, maxChars)
+  const lastSpace = slice.lastIndexOf(' ')
+  const cut = lastSpace >= Math.floor(maxChars * 0.55) ? slice.slice(0, lastSpace) : slice
+  return `${cut.replace(/[,:;.\-–—]+$/, '').trimEnd()}…`
+}
+
 function parseCsv(rawText: string): Record<string, string>[] {
   const text = rawText.replace(/^\uFEFF/, '')
   const rows: string[][] = []
@@ -140,7 +186,12 @@ export async function parseInputToBundle(entry: NamedZipInput): Promise<UserSnap
       version: 1,
       name: entry.name.trim() || parsed.name || defaultNameFromFile(entry.file.name),
       source: entry.file.name,
-      watches: Array.isArray(parsed.watches) ? parsed.watches : [],
+      watches: Array.isArray(parsed.watches)
+        ? parsed.watches.map((w) => ({
+            ...w,
+            ...(w.rev ? { rev: cleanReviewText(w.rev) } : {}),
+          }))
+        : [],
       watchlist: Array.isArray(parsed.watchlist) ? parsed.watchlist : [],
     }
   }
@@ -178,17 +229,21 @@ export async function parseInputToBundle(entry: NamedZipInput): Promise<UserSnap
     }
   })
 
+  const reviewByDate = new Map<string, string>()
   const reviewLookup = new Map<string, { t: string; y: number; rev: string; r: number | null; d: string; rw: boolean }>()
   reviews.forEach((r) => {
     const y = safeYear(r['Year'])
     if (r['Name'] && y) {
       const key = `${normalizeTitle(r['Name'])}__${y}`
+      const d = cleanDate(r['Watched Date'] || r['Date'])
+      const cleanedRev = cleanReviewText(r['Review'] || '')
+      if (cleanedRev) reviewByDate.set(`${key}__${d}`, cleanedRev)
       reviewLookup.set(key, {
         t: r['Name'].trim(),
         y,
-        rev: (r['Review'] || '').trim(),
+        rev: cleanedRev,
         r: safeRating(r['Rating']),
-        d: cleanDate(r['Watched Date'] || r['Date']),
+        d,
         rw: (r['Rewatch'] || '').toLowerCase() === 'yes',
       })
     }
@@ -221,10 +276,11 @@ export async function parseInputToBundle(entry: NamedZipInput): Promise<UserSnap
     const y = safeYear(row['Year'])
     if (!row['Name'] || !y) continue
     const k = `${normalizeTitle(row['Name'])}__${y}`
+    const d = cleanDate(row['Watched Date'] || row['Date'])
     seenKeys.add(k)
     const r = safeRating(row['Rating']) ?? ratingLookup.get(k)?.r ?? null
-    const rev = reviewLookup.get(k)?.rev ?? ''
-    upsert(row['Name'], y, cleanDate(row['Watched Date'] || row['Date']), r, (row['Rewatch'] || '').toLowerCase() === 'yes', rev)
+    const rev = reviewByDate.get(`${k}__${d}`) ?? reviewLookup.get(k)?.rev ?? ''
+    upsert(row['Name'], y, d, r, (row['Rewatch'] || '').toLowerCase() === 'yes', rev)
   }
 
   reviewLookup.forEach((info, k) => {
@@ -303,8 +359,8 @@ export function parseRssXmlToBundle(username: string, xmlText: string): UserSnap
     const rating = safeRating(getTag(item, 'memberRating'))
     const rewatch = getTag(item, 'rewatch').toLowerCase() === 'yes'
     const watchedDate = cleanDate(getTag(item, 'watchedDate') || '2026-01-01')
-    const rawDesc = getTag(item, 'description').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-    const rev = rawDesc.toLowerCase().startsWith('watched on ') ? '' : rawDesc
+    const rawDesc = cleanReviewText(getTag(item, 'description'))
+    const rev = /^watched on /i.test(rawDesc) ? '' : rawDesc
     watches.push({
       t: title,
       y: year,
@@ -463,14 +519,16 @@ function encodeBundlesBinary(
       chunks.push(we.yearOff & 0xff, we.titleBytes.length, ...we.titleBytes)
     })
 
-    // Include up to 16 short review snippets so Review Roast & Diary quotes carry over cleanly
-    const reviewEntries: { watchIdx: number; revBytes: Uint8Array }[] = []
-    const combined = [...matched, ...extra]
-    combined.forEach((entry, watchIdx) => {
-      if (reviewEntries.length >= 16 || !entry.rev) return
-      const clipped = entry.rev.replace(/\s+/g, ' ').trim().slice(0, 72)
-      if (clipped) reviewEntries.push({ watchIdx, revBytes: encodeBoundedUtf8(te, clipped, 140) })
-    })
+    // Prioritize up to 32 most recent reviews across BOTH matched and uncataloged films (word-safe up to 180 chars)
+    const reviewCandidates = [...matched, ...extra]
+      .map((entry, watchIdx) => ({ watchIdx, day: entry.day, rev: entry.rev ? cleanReviewText(entry.rev) : '' }))
+      .filter((c) => c.rev.length > 0)
+      .sort((a, b) => b.day - a.day)
+      .slice(0, 32)
+    const reviewEntries = reviewCandidates.map((c) => ({
+      watchIdx: c.watchIdx,
+      revBytes: encodeBoundedUtf8(te, clipAtWord(c.rev, 180), 200),
+    }))
     chunks.push(reviewEntries.length)
     reviewEntries.forEach((re) => {
       chunks.push((re.watchIdx >> 8) & 0xff, re.watchIdx & 0xff, re.revBytes.length, ...re.revBytes)

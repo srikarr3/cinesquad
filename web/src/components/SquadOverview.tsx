@@ -358,7 +358,9 @@ export default function SquadOverview({
                     <h3 style={{ margin: 0, fontSize: '1.08rem' }}>
                       {s.title} <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({s.year})</span>
                     </h3>
-                    <div className="brand-sub">{s.director} · {s.primary_genre}</div>
+                    <div className="brand-sub">
+                      {s.director === 'Independent / Uncataloged' ? `Letterboxd export · ${s.year}` : `${s.director} · ${s.primary_genre}`}
+                    </div>
                   </div>
                   <span className="badge badge-accent">{s.gap}★ gap</span>
                 </div>
@@ -394,7 +396,9 @@ export default function SquadOverview({
                       {d.title} <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({d.year})</span>
                     </h3>
                     <div className="brand-sub">
-                      {d.director} · {d.primary_genre}
+                      {d.director === 'Independent / Uncataloged'
+                        ? `Letterboxd export · ${d.year}`
+                        : `${d.director} · ${d.primary_genre}`}
                     </div>
                   </div>
                   <span className="badge badge-accent">{d.rating_spread}★ gap</span>

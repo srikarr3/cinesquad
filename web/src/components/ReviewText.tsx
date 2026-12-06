@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { cleanReviewText, clipAtWord } from '../utils/zipIngest'
 
 interface Props {
   text: string
@@ -8,11 +9,11 @@ interface Props {
 
 export default function ReviewText({ text, limit = 150, inverted = false }: Props) {
   const [expanded, setExpanded] = useState(false)
-  const clean = text.trim()
+  const clean = cleanReviewText(text)
   if (!clean) return null
 
   const needsClamp = clean.length > limit
-  const shown = !needsClamp || expanded ? clean : `${clean.slice(0, limit).trimEnd()}…`
+  const shown = !needsClamp || expanded ? clean : clipAtWord(clean, limit)
 
   return (
     <span>

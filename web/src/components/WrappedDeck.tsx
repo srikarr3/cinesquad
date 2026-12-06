@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Download, Sparkles } from 'lucide-react'
 import type { SquadLakehouse } from '../types'
+import { cleanReviewText, clipAtWord } from '../utils/zipIngest'
 
 interface Props {
   data: SquadLakehouse
@@ -187,10 +188,9 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
     const verifiedHotTake = [...userWatches]
       .filter((w) => w.rating_vs_global !== null)
       .sort((a, b) => Math.abs(b.rating_vs_global ?? 0) - Math.abs(a.rating_vs_global ?? 0))[0]
-    const hotTakeClip =
-      verifiedHotTake?.review_text && verifiedHotTake.review_text.length > 130
-        ? `${verifiedHotTake.review_text.slice(0, 130).trimEnd()}…`
-        : verifiedHotTake?.review_text
+    const hotTakeClip = verifiedHotTake?.review_text
+      ? clipAtWord(cleanReviewText(verifiedHotTake.review_text), 130)
+      : ''
 
     const genreCounts = new Map<string, number>()
     const monthCounts = new Map<string, number>()
