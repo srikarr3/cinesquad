@@ -402,7 +402,7 @@ export default function App() {
             [
               { id: 'squad', label: 'Squad', icon: <Users size={15} /> },
               { id: 'wrapped', label: 'Wrapped', icon: <Sparkles size={15} /> },
-              { id: 'taste', label: 'Taste & Influence', icon: <GitBranch size={15} /> },
+              { id: 'taste', label: 'Taste & Relations', icon: <GitBranch size={15} /> },
               { id: 'arena', label: 'Preds & Games', icon: <Flame size={15} /> },
             ] as const
           ).map((item) => (

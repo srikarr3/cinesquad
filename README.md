@@ -7,7 +7,7 @@ Letterboxd squad analytics, 6-slide Cinema Wrapped posters, Taste & Influence gr
 ## Features
 - **Squad**: Friend profiles, rating strictness, biggest disagreements, diary/review stream (`Read more` clamping, `Batch` tags), and IMDb + Letterboxd solo splits.
 - **Wrapped**: 6-slide squad and personal story decks (genre/peak-month DNA, IMDb vs. Letterboxd allegiance, hot takes, comfort rewatches) with `1080×1080` PNG export.
-- **Taste & Influence**: Confidence-weighted Taste Twins, curved SVG Trendsetter Map (excluding bulk backlog days), IMDb vs. Letterboxd benchmark table, and monthly watch activity.
+- **Taste & Relations**: Confidence-weighted Taste Twins, constraint-based SVG Relation Map (Soulmates / Watch Buddies / Friendly Rivals / Crossing Paths), IMDb vs. Letterboxd benchmark, and monthly watch activity.
 - **Preds & Games**: *Rate Preds* (dynamic harshness odds), *Squad vs. IMDb*, *Review Roast*, *Movie Night Picker* (with wheel spin), and shareable *Custom Preds* (`#p=`).
 - **In-Browser Uploads & Short Links**: 3-step Letterboxd export guide, name before/after upload, Solo vs. IMDb/Letterboxd + Compare vs. Critics, RSS XML paste, and auto-shortened `is.gd` (~20-char) / compact `#u=` / `#sq=` / `#p=` links.
 - **Theme**: Cream (`#F3EEE3`), Ink Black (`#111111`), and Burnt Orange (`#D9541E`) defaulting to system light/dark preference.

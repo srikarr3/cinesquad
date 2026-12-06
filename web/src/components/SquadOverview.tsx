@@ -54,18 +54,16 @@ export default function SquadOverview({
     [data.all_watches],
   )
 
-  const topTrendsetter = useMemo(() => {
-    const counts = new Map<string, number>()
-    data.influence_graph.forEach((e) => {
-      counts.set(e.influencer_id, (counts.get(e.influencer_id) ?? 0) + e.influenced_count)
-    })
-    const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]
-    if (!best) return null
+  const closestBond = useMemo(() => {
+    const top = data.taste_similarity[0]
+    if (!top) return null
     return {
-      user: userMap.get(best[0]),
-      count: best[1],
+      userA: userMap.get(top.user_a),
+      userB: userMap.get(top.user_b),
+      pct: top.similarity_pct,
+      shared: top.shared_count,
     }
-  }, [data.influence_graph, userMap])
+  }, [data.taste_similarity, userMap])
 
   const topDisagreement = data.spicy_disagreements[0]
   const topTwin = data.taste_similarity[0]
@@ -268,11 +266,13 @@ export default function SquadOverview({
               )
             ) : (
               <>
-                Top Trendsetter:{' '}
+                Closest Relation:{' '}
                 <strong style={{ color: '#F68D61' }}>
-                  {topTrendsetter?.user ? `${topTrendsetter.user.avatar} ${topTrendsetter.user.display_name}` : '—'}
+                  {closestBond?.userA && closestBond?.userB
+                    ? `${closestBond.userA.display_name} & ${closestBond.userB.display_name}`
+                    : '—'}
                 </strong>
-                {topTrendsetter ? ` (${topTrendsetter.count} follow-on watches)` : ''}
+                {closestBond ? ` (${closestBond.pct}% match · ${closestBond.shared} shared)` : ''}
               </>
             )}
           </div>

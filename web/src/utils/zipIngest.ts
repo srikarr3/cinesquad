@@ -1381,14 +1381,15 @@ export function buildSquadFromBundles(
         }))
         .sort((a, b) => b.gap - a.gap)
       const bestLove = [...sortedByGap].sort((a, b) => a.gap - b.gap || b.sum - a.sum)[0]
+      const realSplit = sortedByGap.find((item) => item.gap > 0 && item.title !== bestLove.title)
       tasteSimilarity.push({
         user_a: ua,
         user_b: ub,
         shared_count: shared.length,
         similarity_pct: Number((((dampedCos + 1) / 2) * 100).toFixed(1)),
         biggest_love_title: bestLove.title,
-        biggest_beef_title: sortedByGap[0].title,
-        biggest_beef_gap: Number(sortedByGap[0].gap.toFixed(1)),
+        biggest_beef_title: realSplit ? realSplit.title : '',
+        biggest_beef_gap: realSplit ? Number(realSplit.gap.toFixed(1)) : 0,
       })
     }
   }

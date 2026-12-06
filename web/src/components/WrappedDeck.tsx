@@ -128,15 +128,17 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
           variant: 'cream',
         },
         {
-          eyebrow: 'Group Trendsetter',
+          eyebrow: 'Squad Watch Bond',
           headline: influenceTop
-            ? `${findName(influenceTop.influencer_id)} sets the watchlist first.`
-            : 'Everyone picks on their own timeline.',
-          statBig: influenceTop ? `${influenceTop.influenced_count}×` : 'Parallel',
+            ? `${findName(influenceTop.influencer_id)} & ${findName(influenceTop.follower_id)} sync watchlists.`
+            : topTwin
+              ? `${findName(topTwin.user_a)} & ${findName(topTwin.user_b)} anchor the Relation Map.`
+              : 'Every friend explores on their own orbit.',
+          statBig: influenceTop ? `${influenceTop.influenced_count}× sync` : topTwin ? `${topTwin.shared_count} shared` : 'Independent',
           subtext: influenceTop
             ? `${findName(influenceTop.follower_id)} followed ${findName(influenceTop.influencer_id)}’s picks within ~${influenceTop.avg_lag_days} days (${influenceTop.sample_titles}).`
-            : 'Watch shared films within 1–21 days to light up the Trendsetter Map.',
-          footer: 'Excludes bulk backlog days',
+            : 'Open the Relation Map to inspect all taste bonds, shared picks, and watchlists.',
+          footer: 'Cinema Relation Map',
           variant: 'orange',
         },
         {

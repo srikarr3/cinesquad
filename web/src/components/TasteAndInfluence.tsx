@@ -18,6 +18,107 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
     return m
   }, [data.user_stats])
 
+  const relationEdges = useMemo(() => {
+    if (data.user_stats.length < 2) return []
+    const userMovies = new Map<string, Set<string>>()
+    data.user_stats.forEach((u) => userMovies.set(u.user_id, new Set()))
+    data.all_watches.forEach((w) => {
+      userMovies.get(w.user_id)?.add(w.movie_key)
+    })
+
+    const edges: {
+      userA: string
+      userB: string
+      sharedFilms: number
+      wlHits: number
+      similarityPct: number | null
+      maxGap: number
+      followOns: number
+      tier: string
+      tierKey: 'soulmates' | 'rivals' | 'buddies' | 'casual'
+      color: string
+      dashed: boolean
+      note: string
+    }[] = []
+
+    for (let i = 0; i < data.user_stats.length; i++) {
+      for (let j = i + 1; j < data.user_stats.length; j++) {
+        const ua = data.user_stats[i].user_id
+        const ub = data.user_stats[j].user_id
+        const setA = userMovies.get(ua) ?? new Set<string>()
+        const setB = userMovies.get(ub) ?? new Set<string>()
+        let sharedFilms = 0
+        setA.forEach((mk) => {
+          if (setB.has(mk)) sharedFilms++
+        })
+        const wlHits = data.movie_night_picks.filter(
+          (p) => p.watchlist_users.includes(ua) && p.watchlist_users.includes(ub),
+        ).length
+        const twin = data.taste_similarity.find(
+          (t) => (t.user_a === ua && t.user_b === ub) || (t.user_a === ub && t.user_b === ua),
+        )
+        const relInf = data.influence_graph.filter(
+          (e) =>
+            (e.influencer_id === ua && e.follower_id === ub) ||
+            (e.influencer_id === ub && e.follower_id === ua),
+        )
+        const followOns = relInf.reduce((s, e) => s + e.influenced_count, 0)
+
+        // Constraint: connect pairs with >= 1 shared watch, shared watchlist item, or co-watch follow-on
+        if (sharedFilms === 0 && wlHits === 0 && followOns === 0) continue
+
+        const similarityPct = twin ? twin.similarity_pct : null
+        const maxGap = twin ? twin.biggest_beef_gap : 0
+
+        let tier = '✨ Crossing Paths'
+        let tierKey: 'soulmates' | 'rivals' | 'buddies' | 'casual' = 'casual'
+        let color = '#A69F93'
+        let dashed = false
+
+        if (sharedFilms >= 3 && (similarityPct ?? 0) >= 68) {
+          tier = '🔥 Cinema Soulmates'
+          tierKey = 'soulmates'
+          color = '#D9541E'
+        } else if (sharedFilms >= 2 && maxGap >= 1.5) {
+          tier = '⚡ Friendly Rivals'
+          tierKey = 'rivals'
+          color = '#F4C95D'
+          dashed = true
+        } else if (sharedFilms >= 2 || followOns >= 2) {
+          tier = '🍿 Watch Buddies'
+          tierKey = 'buddies'
+          color = '#D9541E'
+        }
+
+        const parts = [`${sharedFilms} shared`]
+        if (similarityPct !== null) parts.push(`${similarityPct}% match`)
+        if (followOns > 0) parts.push(`${followOns}× co-watch`)
+        if (wlHits > 0) parts.push(`${wlHits} WL sync`)
+
+        edges.push({
+          userA: ua,
+          userB: ub,
+          sharedFilms,
+          wlHits,
+          similarityPct,
+          maxGap,
+          followOns,
+          tier,
+          tierKey,
+          color,
+          dashed,
+          note: parts.join(' · '),
+        })
+      }
+    }
+
+    return edges.sort(
+      (a, b) =>
+        b.sharedFilms - a.sharedFilms ||
+        (b.similarityPct ?? 0) - (a.similarityPct ?? 0),
+    )
+  }, [data.all_watches, data.influence_graph, data.movie_night_picks, data.taste_similarity, data.user_stats])
+
   const cx = 240
   const cy = 170
   const nodePositions = useMemo(() => {
@@ -34,14 +135,6 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
     })
     return map
   }, [data.user_stats])
-
-  const drawnEdges = useMemo(() => data.influence_graph.slice(0, 10), [data.influence_graph])
-
-  const edgeKeySet = useMemo(() => {
-    const s = new Set<string>()
-    drawnEdges.forEach((e) => s.add(`${e.influencer_id}__${e.follower_id}`))
-    return s
-  }, [drawnEdges])
 
   const monthlyTotals = useMemo(() => {
     const m = new Map<string, number>()
@@ -201,7 +294,11 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                       <span>Shared Love: <strong style={{ color: 'var(--text-primary)' }}>{pair.biggest_love_title}</strong></span>
-                      <span>Split: <strong style={{ color: 'var(--accent-text)' }}>{pair.biggest_beef_title} ({pair.biggest_beef_gap}★)</strong></span>
+                      {pair.biggest_beef_gap > 0 && pair.biggest_beef_title && pair.biggest_beef_title !== pair.biggest_love_title ? (
+                        <span>Split: <strong style={{ color: 'var(--accent-text)' }}>{pair.biggest_beef_title} ({pair.biggest_beef_gap}★)</strong></span>
+                      ) : (
+                        <span>Sync: <strong style={{ color: 'var(--accent-text)' }}>Full Agreement</strong></span>
+                      )}
                     </div>
                   </div>
                 )
@@ -210,13 +307,13 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
           )}
         </div>
 
-        {/* Temporal Influence Graph (curved bidirectional edges + collision-free node labels) */}
+        {/* Squad Relation Map (constraints: shared films, taste match, debate gap & watchlist sync) */}
         <div className="card card-ink-border">
           <h2 className="card-title">
-            <GitBranch size={18} color="var(--accent)" /> Trendsetter Map
+            <GitBranch size={18} color="var(--accent)" /> Relation Map
           </h2>
           <p className="card-sub">
-            Arrows point from who watched a film first to friends who followed within 1–21 days (excluding bulk logs).
+            Connects friends sharing ≥1 film, watchlist hit, or co-watch window—classified into Soulmates, Watch Buddies, Friendly Rivals, or Crossing Paths.
           </p>
 
           {soloImdb ? (
@@ -248,41 +345,48 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
                 }}
               >
                 <svg width="480" height="340" viewBox="0 0 480 340" style={{ maxWidth: '100%', height: 'auto' }}>
-                  <defs>
-                    <marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                      <path d="M0,0 L8,4 L0,8 Z" fill="#D9541E" />
-                    </marker>
-                  </defs>
-                  {drawnEdges.map((edge, idx) => {
-                    const from = nodePositions.get(edge.influencer_id)
-                    const to = nodePositions.get(edge.follower_id)
+                  {relationEdges.map((edge, idx) => {
+                    const from = nodePositions.get(edge.userA)
+                    const to = nodePositions.get(edge.userB)
                     if (!from || !to) return null
-                    const dx = to.x - from.x
-                    const dy = to.y - from.y
-                    const len = Math.hypot(dx, dy) || 1
-                    const sx = from.x + (dx / len) * 28
-                    const sy = from.y + (dy / len) * 28
-                    const ex = to.x - (dx / len) * 32
-                    const ey = to.y - (dy / len) * 32
-                    const hasReverse = edgeKeySet.has(`${edge.follower_id}__${edge.influencer_id}`)
-                    const curveOffset = hasReverse ? 24 : 0
-                    const nx = -dy / len
-                    const ny = dx / len
-                    const qx = (sx + ex) / 2 + nx * curveOffset
-                    const qy = (sy + ey) / 2 + ny * curveOffset
-                    const d = hasReverse
-                      ? `M ${sx} ${sy} Q ${qx} ${qy} ${ex} ${ey}`
-                      : `M ${sx} ${sy} L ${ex} ${ey}`
+                    const t = idx % 2 === 0 ? 0.44 : 0.56
+                    const mx = from.x + (to.x - from.x) * t
+                    const my = from.y + (to.y - from.y) * t
+                    const label = edge.similarityPct !== null ? `${edge.similarityPct}% · ${edge.sharedFilms}×` : `${edge.sharedFilms}×`
+                    const pillW = Math.max(48, label.length * 6.4 + 10)
                     return (
-                      <path
-                        key={idx}
-                        d={d}
-                        fill="none"
-                        stroke="#D9541E"
-                        strokeOpacity={Math.min(0.95, 0.35 + edge.influenced_count * 0.14)}
-                        strokeWidth={Math.min(5, 1.4 + edge.influenced_count * 0.65)}
-                        markerEnd="url(#arrow-orange)"
-                      />
+                      <g key={`${edge.userA}-${edge.userB}`}>
+                        <line
+                          x1={from.x}
+                          y1={from.y}
+                          x2={to.x}
+                          y2={to.y}
+                          stroke={edge.color}
+                          strokeOpacity={edge.tierKey === 'casual' ? 0.55 : 0.88}
+                          strokeWidth={Math.min(5, 1.6 + edge.sharedFilms * 0.42 + edge.wlHits * 0.4)}
+                          strokeDasharray={edge.dashed ? '6 5' : undefined}
+                        />
+                        <rect
+                          x={mx - pillW / 2}
+                          y={my - 10}
+                          width={pillW}
+                          height={20}
+                          rx={10}
+                          fill="#111111"
+                          stroke={edge.color}
+                          strokeWidth="1.2"
+                        />
+                        <text
+                          x={mx}
+                          y={my + 4}
+                          textAnchor="middle"
+                          fill="#F3EEE3"
+                          fontSize="10"
+                          fontWeight="700"
+                        >
+                          {label}
+                        </text>
+                      </g>
                     )
                   })}
 
@@ -311,23 +415,23 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
                 </svg>
               </div>
 
-              {data.influence_graph.length === 0 ? (
+              {relationEdges.length === 0 ? (
                 <div className="empty-state" style={{ marginTop: 14 }}>
-                  No follow-on watches detected within a 1–21 day window yet.
+                  No overlapping watched films or watchlist matches between friends yet.
                 </div>
               ) : (
                 <div style={{ marginTop: 14, display: 'grid', gap: 6 }}>
-                  {data.influence_graph.slice(0, 5).map((e, i) => (
-                    <div className="stat-row" key={i}>
+                  {relationEdges.slice(0, 6).map((e) => (
+                    <div className="stat-row" key={`${e.userA}-${e.userB}`}>
                       <span>
-                        <strong>{userMap.get(e.influencer_id)?.display_name}</strong> →{' '}
-                        <strong>{userMap.get(e.follower_id)?.display_name}</strong>
+                        <strong>{userMap.get(e.userA)?.display_name}</strong> ↔{' '}
+                        <strong>{userMap.get(e.userB)?.display_name}</strong>
                         <span style={{ color: 'var(--text-muted)', marginLeft: 8, fontSize: '0.78rem' }}>
-                          ({e.sample_titles})
+                          ({e.note})
                         </span>
                       </span>
-                      <span className="badge badge-accent">
-                        {e.influenced_count}× · ~{e.avg_lag_days}d lag
+                      <span className={`badge ${e.tierKey === 'casual' ? '' : 'badge-accent'}`}>
+                        {e.tier}
                       </span>
                     </div>
                   ))}
