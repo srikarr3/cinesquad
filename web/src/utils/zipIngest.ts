@@ -1405,11 +1405,11 @@ export function buildSquadFromBundles(
   const pairFilmBestLag = new Map<string, { influencer_id: string; follower_id: string; lag: number; title: string }>()
   watchesByMovie.forEach((list, mk) => {
     for (const a of list) {
-      if (a.is_batch_log) continue
       for (const b of list) {
-        if (a.user_id === b.user_id || b.rewatch || b.is_batch_log) continue
+        if (a.user_id === b.user_id || b.rewatch) continue
         const diff = (new Date(b.watched_date).getTime() - new Date(a.watched_date).getTime()) / 86400000
-        if (diff >= 1 && diff <= 21) {
+        const validSameDay = diff === 0 && a.user_id < b.user_id
+        if (validSameDay || (diff >= 1 && diff <= 21)) {
           const pk = `${a.user_id}__${b.user_id}__${mk}`
           const prev = pairFilmBestLag.get(pk)
           if (!prev || diff < prev.lag) {

@@ -21,9 +21,14 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
   const relationEdges = useMemo(() => {
     if (data.user_stats.length < 2) return []
     const userMovies = new Map<string, Set<string>>()
-    data.user_stats.forEach((u) => userMovies.set(u.user_id, new Set()))
+    const userBatchMovies = new Map<string, Set<string>>()
+    data.user_stats.forEach((u) => {
+      userMovies.set(u.user_id, new Set())
+      userBatchMovies.set(u.user_id, new Set())
+    })
     data.all_watches.forEach((w) => {
       userMovies.get(w.user_id)?.add(w.movie_key)
+      if (w.is_batch_log) userBatchMovies.get(w.user_id)?.add(w.movie_key)
     })
 
     const edges: {
@@ -47,9 +52,15 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
         const ub = data.user_stats[j].user_id
         const setA = userMovies.get(ua) ?? new Set<string>()
         const setB = userMovies.get(ub) ?? new Set<string>()
+        const batchA = userBatchMovies.get(ua) ?? new Set<string>()
+        const batchB = userBatchMovies.get(ub) ?? new Set<string>()
         let sharedFilms = 0
+        let bulkShared = 0
         setA.forEach((mk) => {
-          if (setB.has(mk)) sharedFilms++
+          if (setB.has(mk)) {
+            sharedFilms++
+            if (batchA.has(mk) || batchB.has(mk)) bulkShared++
+          }
         })
         const wlHits = data.movie_night_picks.filter(
           (p) => p.watchlist_users.includes(ua) && p.watchlist_users.includes(ub),
@@ -64,7 +75,7 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
         )
         const followOns = relInf.reduce((s, e) => s + e.influenced_count, 0)
 
-        // Constraint: connect pairs with >= 1 shared watch, shared watchlist item, or co-watch follow-on
+        // Constraint: connect pairs sharing >=1 watch (including bulk logs), watchlist hit, or co-watch window
         if (sharedFilms === 0 && wlHits === 0 && followOns === 0) continue
 
         const similarityPct = twin ? twin.similarity_pct : null
@@ -93,6 +104,7 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
         const parts = [`${sharedFilms} shared`]
         if (similarityPct !== null) parts.push(`${similarityPct}% match`)
         if (followOns > 0) parts.push(`${followOns}× co-watch`)
+        if (bulkShared > 0) parts.push(`${bulkShared} bulk`)
         if (wlHits > 0) parts.push(`${wlHits} WL sync`)
 
         edges.push({
@@ -313,7 +325,7 @@ export default function TasteAndInfluence({ data, onOpenUpload, onCompareWithCri
             <GitBranch size={18} color="var(--accent)" /> Relation Map
           </h2>
           <p className="card-sub">
-            Connects friends sharing ≥1 film, watchlist hit, or co-watch window—classified into Soulmates, Watch Buddies, Friendly Rivals, or Crossing Paths.
+            Includes all diary, rating &amp; bulk logs—connecting friends with ≥1 shared watch, watchlist hit, or co-watch bond.
           </p>
 
           {soloImdb ? (

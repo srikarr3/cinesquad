@@ -2,22 +2,22 @@
 
 Live App: **https://srikarr3.github.io/cinesquad/**
 
-Letterboxd squad analytics, 6-slide Cinema Wrapped posters, Taste & Influence graphs, and prediction games—built with React + TypeScript and a DuckDB + Parquet Medallion pipeline for **$0** on GitHub Pages.
+Letterboxd squad analytics, expanded Cinema Wrapped posters, Relation Map graphs, and party prediction games—built with React + TypeScript and a DuckDB + Parquet pipeline for **$0** on GitHub Pages.
 
 ## Features
-- **Squad**: Friend profiles, rating strictness, biggest disagreements, diary/review stream (`Read more` clamping, `Batch` tags), and IMDb + Letterboxd solo splits.
-- **Wrapped**: 6-slide squad and personal story decks (genre/peak-month DNA, IMDb vs. Letterboxd allegiance, hot takes, comfort rewatches) with `1080×1080` PNG export.
-- **Taste & Relations**: Confidence-weighted Taste Twins, constraint-based SVG Relation Map (Soulmates / Watch Buddies / Friendly Rivals / Crossing Paths), IMDb vs. Letterboxd benchmark, and monthly watch activity.
-- **Preds & Games**: *Rate Preds* (dynamic harshness odds), *Squad vs. IMDb*, *Review Roast*, *Movie Night Picker* (with wheel spin), and shareable *Custom Preds* (`#p=`).
-- **In-Browser Uploads & Short Links**: 3-step Letterboxd export guide, name before/after upload, Solo vs. IMDb/Letterboxd + Compare vs. Critics, RSS XML paste, and auto-shortened `is.gd` (~20-char) / compact `#u=` / `#sq=` / `#p=` links.
+- **Squad**: Friend profiles, rating strictness, disagreements, clean HTML-decoded diary/reviews (`Read more`, `Show all`, `Batch` tags with bulk logs included), and IMDb + Letterboxd splits.
+- **Wrapped**: Up to 11 personal & 9 squad story slides (rating DNA, era span, binge clock, crowd splits, watchlist queue) with `1080×1080` PNG export.
+- **Taste & Relations**: Taste Twins (hiding duplicate `0★` splits), constraint-based SVG **Relation Map** (including bulk-log & co-watch overlaps), IMDb vs. Letterboxd benchmark, and monthly activity.
+- **Preds & Games**: *Rate Preds*, *Squad vs. IMDb*, *Review Roast*, *Movie Night Picker* (watchlist fit + wheel spin), shareable *Custom Preds* (`#p=`), per-member *Kudos* limit, and 20s full-page *Room Perks* (`Campfire`, `Rain`, `Crown Veto`).
+- **Uploads & Short Links**: In-browser Letterboxd `.zip`, `.cinesquad.json`, and RSS XML import; Compare vs. Critics; auto-shortened `is.gd` (~20-char) / `#u=` / `#sq=` / `#p=` share links.
 - **Theme**: Cream (`#F3EEE3`), Ink Black (`#111111`), and Burnt Orange (`#D9541E`) defaulting to system light/dark preference.
 
 ## Pipeline (`pipeline/`)
 - `generate_demo_data.py`: Demo exports for 4 profiles (`arjun`, `maya`, `kabir`, `zoya`) and a 152-film IMDb + Letterboxd catalog.
 - `enrich_imdb.py`: IMDb TSV parsing (`\N` nulls, `isAdult` filter, accent/punctuation normalization, `±1` year matching).
 - `ingest_rss.py`: Fetches recent public Letterboxd RSS logs (`letterboxd.com/<username>/rss/`).
-- `run_medallion.py`: DuckDB Bronze → Silver → Gold pipeline outputting 8 Parquet tables (`data/silver/`, `data/gold/`) and `web/public/data/squad_lakehouse.json` with batch-logger isolation and BOM-safe CSV merging.
-- `test_pipeline.py`: Unit tests for Parquet tables, Z-scores, batch isolation, and IMDb/BOM edge cases.
+- `run_medallion.py`: DuckDB Bronze → Silver → Gold pipeline outputting 8 Parquet tables (`data/silver/`, `data/gold/`) and `web/public/data/squad_lakehouse.json` with batch-log flagging and BOM-safe CSV merging.
+- `test_pipeline.py`: Unit tests for Parquet tables, Z-scores, batch flagging, and IMDb/BOM edge cases.
 
 ## Run Locally
 

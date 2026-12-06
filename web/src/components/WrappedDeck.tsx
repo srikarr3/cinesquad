@@ -138,7 +138,7 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
           subtext: influenceTop
             ? `${findName(influenceTop.follower_id)} followed ${findName(influenceTop.influencer_id)}’s picks within ~${influenceTop.avg_lag_days} days (${influenceTop.sample_titles}).`
             : 'Open the Relation Map to inspect all taste bonds, shared picks, and watchlists.',
-          footer: 'Cinema Relation Map',
+          footer: 'Includes all diary & bulk watches',
           variant: 'orange',
         },
         {
