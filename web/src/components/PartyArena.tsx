@@ -159,12 +159,14 @@ export default function PartyArena({
     if (!grRound) return { expected: 3.8, overMult: 1.8, underMult: 1.8, harshHint: '' }
     const u = userMap.get(grRound.user_id)
     const harsh = u?.harshness_index ?? 0
-    const expected = Number((grRound.global_rating + harsh).toFixed(2))
+    const hasImdb = grRound.global_rating > 0
+    const expected = hasImdb ? Number((grRound.global_rating + harsh).toFixed(2)) : (u?.avg_rating ?? 3.7)
     const probOver = Math.max(0.22, Math.min(0.78, 0.5 + (expected - 3.85) * 0.35))
     const overMult = Number(Math.max(1.3, Math.min(3.2, 0.95 / probOver)).toFixed(1))
     const underMult = Number(Math.max(1.3, Math.min(3.2, 0.95 / (1 - probOver))).toFixed(1))
-    const harshHint =
-      harsh <= -0.25
+    const harshHint = !hasImdb
+      ? `${u?.display_name} averages ${u?.avg_rating ?? 3.7}★ across ${u?.total_watches ?? 0} logs`
+      : harsh <= -0.25
         ? `${u?.display_name} scores ${harsh}★ stricter than IMDb`
         : harsh >= 0.2
           ? `${u?.display_name} scores +${harsh}★ higher than IMDb`
@@ -189,11 +191,11 @@ export default function PartyArena({
     recordPred(won, delta, msg)
   }
 
-  // 2. Squad vs IMDb (with clean fallback if gaps are small)
+  // 2. Squad vs IMDb (strictly verified IMDb catalog matches — no guessed scores)
   const squadVsImdbRounds = useMemo(() => {
     const byMovie = new Map<string, { title: string; year: number; director: string; genre: string; global: number; ratings: number[] }>()
     data.all_watches.forEach((w) => {
-      if (w.rating === null) return
+      if (w.rating === null || w.rating_vs_global === null) return
       const cur = byMovie.get(w.movie_key) ?? {
         title: w.title,
         year: w.year,
@@ -432,7 +434,10 @@ export default function PartyArena({
                   {grRound.title} ({grRound.year})
                 </h3>
                 <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
-                  Dir. {grRound.director} · IMDb Avg: <strong>{grRound.global_rating}★</strong>
+                  {grRound.director !== 'Independent / Uncataloged' ? `Dir. ${grRound.director}` : 'From Letterboxd export'}
+                  {grRound.global_rating > 0 ? (
+                    <> · IMDb Avg: <strong>{grRound.global_rating}★</strong></>
+                  ) : null}
                 </p>
                 <div className="review-quote" style={{ marginBottom: 16 }}>
                   “{grRound.tagline}”
@@ -740,7 +745,9 @@ export default function PartyArena({
                               {p.title} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({p.year})</span>
                             </div>
                             <div className="brand-sub">
-                              {p.director} · {p.genres} · {p.runtime_min}m
+                              {p.director === 'Independent / Uncataloged'
+                                ? 'Watchlist export'
+                                : `${p.director} · ${p.genres} · ${p.runtime_min}m`}
                             </div>
                           </div>
                           <span className="badge badge-accent">{p.dynamicAvgFit}% Fit</span>

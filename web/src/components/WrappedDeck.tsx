@@ -16,6 +16,8 @@ interface WrappedSlide {
   variant: 'ink' | 'cream' | 'orange'
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
 export default function WrappedDeck({ data, onAwardPoints }: Props) {
   const [scope, setScope] = useState<string>('squad')
   const [slideIdx, setSlideIdx] = useState(0)
@@ -33,7 +35,9 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
     if (effectiveScope === 'squad') {
       const totalMinutes = data.user_stats.reduce((s, u) => s + u.total_minutes, 0)
       const totalHours = Math.round(totalMinutes / 60)
-      const allCountries = new Set(data.all_watches.map((w) => w.country)).size
+      const allCountries = new Set(
+        data.all_watches.map((w) => w.country).filter((c) => c && c !== 'International'),
+      ).size
       const topTwin = data.taste_similarity[0]
       const spicy = data.spicy_disagreements[0]
       const influenceTop = data.influence_graph[0]
@@ -41,59 +45,50 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
       const harshLeader = [...data.user_stats].sort((a, b) => a.harshness_index - b.harshness_index)[0]
       const hypeLeader = [...data.user_stats].sort((a, b) => b.harshness_index - a.harshness_index)[0]
 
+      const squadMonths = new Map<string, number>()
+      const squadDays = new Map<number, number>()
+      const years = data.all_watches.map((w) => w.year).filter((y) => y > 1880)
+      const bySharedMovie = new Map<string, { title: string; year: number; ratings: number[] }>()
+      data.all_watches.forEach((w) => {
+        squadMonths.set(w.watch_month, (squadMonths.get(w.watch_month) ?? 0) + 1)
+        const dt = new Date(`${w.watched_date}T00:00:00Z`)
+        if (!Number.isNaN(dt.getTime())) {
+          squadDays.set(dt.getUTCDay(), (squadDays.get(dt.getUTCDay()) ?? 0) + 1)
+        }
+        if (w.rating !== null) {
+          const cur = bySharedMovie.get(w.movie_key) ?? { title: w.title, year: w.year, ratings: [] }
+          cur.ratings.push(w.rating)
+          bySharedMovie.set(w.movie_key, cur)
+        }
+      })
+      const peakSquadMonth = [...squadMonths.entries()].sort((a, b) => b[1] - a[1])[0]
+      const topWeekday = [...squadDays.entries()].sort((a, b) => b[1] - a[1])[0]
+      const squadCrowdPleaser = [...bySharedMovie.values()]
+        .filter((m) => m.ratings.length >= 2)
+        .map((m) => ({
+          ...m,
+          avg: Number((m.ratings.reduce((a, b) => a + b, 0) / m.ratings.length).toFixed(2)),
+        }))
+        .sort((a, b) => b.avg - a.avg || b.ratings.length - a.ratings.length)[0]
+      const topNightPick = data.movie_night_picks[0]
+      const totalFiveStars = data.user_stats.reduce((s, u) => s + u.five_star_count, 0)
+      const totalRewatches = data.user_stats.reduce((s, u) => s + u.rewatch_count, 0)
+
       const squadSlides: WrappedSlide[] = [
         {
           eyebrow: `${data.meta.squad_name} · Wrapped`,
           headline: 'Your squad lived inside the theater.',
-          statBig: `${totalHours} hrs`,
-          subtext: `${data.all_watches.length} logged watches across ${data.movies.length} titles and ${allCountries} countries—${(totalHours / 24).toFixed(1)} straight days of cinema.`,
+          statBig: `${data.all_watches.length} logs`,
+          subtext: `~${totalHours} hours across ${data.movies.length} titles${years.length ? ` (${Math.min(...years)}–${Math.max(...years)})` : ''}${allCountries > 0 ? ` and ${allCountries} verified countries` : ''}.`,
           footer: `${data.user_stats.length} friends`,
           variant: 'ink',
         },
         {
-          eyebrow: 'IMDb vs. Letterboxd Allegiance',
-          headline: crowd
-            ? crowd.leans_toward === 'Balanced'
-              ? 'Your squad splits the vote between IMDb and Letterboxd.'
-              : `Your squad leans Team ${crowd.leans_toward}.`
-            : 'Global Crowd Benchmark',
-          statBig: crowd
-            ? `${crowd.letterboxd_match_pct}% LB · ${crowd.imdb_match_pct}% IMDb`
-            : '—',
-          subtext: crowd
-            ? `Squad avg ${crowd.avg_squad_rating}★ vs. IMDb ${crowd.avg_imdb_rating}★ and Letterboxd ${crowd.avg_letterboxd_rating}★ across ${crowd.matched_count} matched logs.`
-            : 'Load catalog titles to compare against IMDb and Letterboxd.',
-          footer: 'Dual Crowd Calibration',
-          variant: 'cream',
-        },
-        {
-          eyebrow: 'Group Trendsetter',
-          headline: influenceTop
-            ? `${findName(influenceTop.influencer_id)} sets the watchlist first.`
-            : 'Everyone picks on their own timeline.',
-          statBig: influenceTop ? `${influenceTop.influenced_count}×` : '100%',
-          subtext: influenceTop
-            ? `${findName(influenceTop.follower_id)} followed ${findName(influenceTop.influencer_id)}’s picks within ~${influenceTop.avg_lag_days} days (${influenceTop.sample_titles}).`
-            : 'Watch more shared films to reveal trendsetter links.',
-          footer: 'Excludes bulk backlog days',
-          variant: 'orange',
-        },
-        {
           eyebrow: 'Strictest vs. Most Generous',
           headline: `${harshLeader?.display_name ?? 'Critic'} vs. ${hypeLeader?.display_name ?? 'Hypebeast'}`,
-          statBig: `${harshLeader?.harshness_index ?? 0}★ / +${hypeLeader?.harshness_index ?? 0}★`,
-          subtext: `${harshLeader?.display_name} (${harshLeader?.archetype}) keeps the bar high while ${hypeLeader?.display_name} (${hypeLeader?.archetype}) hands out five stars.`,
+          statBig: `${harshLeader?.avg_rating ?? 0}★ / ${hypeLeader?.avg_rating ?? 0}★`,
+          subtext: `${harshLeader?.display_name} (${harshLeader?.archetype}) keeps the bar tight while ${hypeLeader?.display_name} (${hypeLeader?.archetype}) spreads love. Combined ${totalFiveStars} five-stars & ${totalRewatches} rewatches.`,
           footer: 'Squad rating spread',
-          variant: 'ink',
-        },
-        {
-          eyebrow: 'Biggest Squad Argument',
-          headline: spicy ? `We need to talk about ${spicy.title}.` : 'Rare group harmony.',
-          statBig: spicy ? `${spicy.rating_spread}★ gap` : '0★ gap',
-          subtext: spicy
-            ? `${findName(spicy.takes[0]?.user_id)} gave it ${spicy.takes[0]?.rating}★ while ${findName(spicy.takes[spicy.takes.length - 1]?.user_id)} gave it ${spicy.takes[spicy.takes.length - 1]?.rating}★.`
-            : 'No major disagreements yet.',
-          footer: 'Hall of Fame Split',
           variant: 'cream',
         },
         {
@@ -105,43 +100,157 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
           subtext: topTwin
             ? `Across ${topTwin.shared_count} shared films, they agreed most on “${topTwin.biggest_love_title}”.`
             : 'Drop 2+ exports to compare.',
-          footer: 'CineSquad Match',
+          footer: 'Confidence-weighted taste match',
           variant: 'orange',
         },
+        ...(squadCrowdPleaser
+          ? [
+              {
+                eyebrow: 'Mutual Obsession',
+                headline: `The squad crowned “${squadCrowdPleaser.title}” (${squadCrowdPleaser.year}).`,
+                statBig: `${squadCrowdPleaser.avg}★ avg`,
+                subtext: `Watched and loved by ${squadCrowdPleaser.ratings.length} friends across all uploaded logs—higher than any other shared film.`,
+                footer: 'Shared Squad Favorite',
+                variant: 'ink' as const,
+              },
+            ]
+          : []),
+        {
+          eyebrow: 'Biggest Squad Argument',
+          headline: spicy ? `We need to talk about ${spicy.title}.` : 'Rare group harmony.',
+          statBig: spicy ? `${spicy.rating_spread}★ gap` : '0★ gap',
+          subtext: spicy
+            ? `${findName(spicy.takes[0]?.user_id)} gave it ${spicy.takes[0]?.rating}★ while ${findName(spicy.takes[spicy.takes.length - 1]?.user_id)} gave it ${spicy.takes[spicy.takes.length - 1]?.rating}★.`
+            : 'No overlapping rating splits yet.',
+          footer: 'Hall of Fame Split',
+          variant: 'cream',
+        },
+        {
+          eyebrow: 'Group Trendsetter',
+          headline: influenceTop
+            ? `${findName(influenceTop.influencer_id)} sets the watchlist first.`
+            : 'Everyone picks on their own timeline.',
+          statBig: influenceTop ? `${influenceTop.influenced_count}×` : 'Parallel',
+          subtext: influenceTop
+            ? `${findName(influenceTop.follower_id)} followed ${findName(influenceTop.influencer_id)}’s picks within ~${influenceTop.avg_lag_days} days (${influenceTop.sample_titles}).`
+            : 'Watch shared films within 1–21 days to light up the Trendsetter Map.',
+          footer: 'Excludes bulk backlog days',
+          variant: 'orange',
+        },
+        {
+          eyebrow: 'Squad Watch Clock',
+          headline: peakSquadMonth ? `${peakSquadMonth[0]} was your biggest cinema month.` : 'Consistent screening pace.',
+          statBig: topWeekday ? `${WEEKDAYS[topWeekday[0]]}s` : `${totalHours} hrs`,
+          subtext: `${peakSquadMonth ? `${peakSquadMonth[1]} combined films logged in ${peakSquadMonth[0]}. ` : ''}${topWeekday ? `${WEEKDAYS[topWeekday[0]]} is the squad’s busiest screening day (${topWeekday[1]} logs).` : ''}`,
+          footer: 'Calendar & weekday rhythm',
+          variant: 'ink',
+        },
+        ...(topNightPick
+          ? [
+              {
+                eyebrow: 'Next Movie Night Collision',
+                headline: `Queue up “${topNightPick.title}” (${topNightPick.year}).`,
+                statBig: `${topNightPick.watchlist_users.length} WL hits`,
+                subtext: `${topNightPick.unwatched_users.length}/${data.user_stats.length} friends still haven’t logged it yet—your top compromise pick in Movie Night Picker.`,
+                footer: 'Watchlist & unwatched sync',
+                variant: 'cream' as const,
+              },
+            ]
+          : []),
+        ...(crowd && crowd.matched_count > 0
+          ? [
+              {
+                eyebrow: 'IMDb vs. Letterboxd Allegiance',
+                headline:
+                  crowd.leans_toward === 'Balanced'
+                    ? 'Your squad splits the vote between IMDb and Letterboxd.'
+                    : `Your squad leans Team ${crowd.leans_toward}.`,
+                statBig: `${crowd.letterboxd_match_pct}% LB · ${crowd.imdb_match_pct}% IMDb`,
+                subtext: `Squad avg ${crowd.avg_squad_rating}★ vs. IMDb ${crowd.avg_imdb_rating}★ and Letterboxd ${crowd.avg_letterboxd_rating}★ across ${crowd.matched_count} verified catalog ratings.`,
+                footer: 'Verified Crowd Benchmark',
+                variant: 'orange' as const,
+              },
+            ]
+          : []),
       ]
       return squadSlides
     }
 
     const user = data.user_stats.find((u) => u.user_id === effectiveScope) ?? data.user_stats[0]
     const userWatches = data.all_watches.filter((w) => w.user_id === user.user_id)
-    const favMovie = [...userWatches].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0]
-    const hotTake = [...userWatches].sort((a, b) => Math.abs(b.rating_vs_global ?? 0) - Math.abs(a.rating_vs_global ?? 0))[0]
+    const ratedWatches = userWatches.filter((w) => w.rating !== null)
+    const favList = [...ratedWatches].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.watched_date.localeCompare(a.watched_date))
+    const lowList = [...ratedWatches].sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0) || b.watched_date.localeCompare(a.watched_date))
+    const favMovie = favList[0]
+    const lowMovie = lowList[0]
+    const verifiedHotTake = [...userWatches]
+      .filter((w) => w.rating_vs_global !== null)
+      .sort((a, b) => Math.abs(b.rating_vs_global ?? 0) - Math.abs(a.rating_vs_global ?? 0))[0]
     const hotTakeClip =
-      hotTake?.review_text && hotTake.review_text.length > 140
-        ? `${hotTake.review_text.slice(0, 140).trimEnd()}…`
-        : hotTake?.review_text
+      verifiedHotTake?.review_text && verifiedHotTake.review_text.length > 130
+        ? `${verifiedHotTake.review_text.slice(0, 130).trimEnd()}…`
+        : verifiedHotTake?.review_text
 
-    // Compute top 3 genres, peak month, top international country, and 5-star %
     const genreCounts = new Map<string, number>()
     const monthCounts = new Map<string, number>()
+    const yearLoggedCounts = new Map<string, number>()
+    const decadeCounts = new Map<string, number>()
+    const weekdayCounts = new Map<number, number>()
+    const starCounts = new Map<number, number>()
+    const titleCounts = new Map<string, { title: string; count: number }>()
     const intlCountries = new Map<string, number>()
+
     userWatches.forEach((w) => {
-      genreCounts.set(w.primary_genre, (genreCounts.get(w.primary_genre) ?? 0) + 1)
       monthCounts.set(w.watch_month, (monthCounts.get(w.watch_month) ?? 0) + 1)
-      if (w.country !== 'USA' && w.country !== 'UK' && w.country !== 'International') {
-        intlCountries.set(w.country, (intlCountries.get(w.country) ?? 0) + 1)
+      const logYr = w.watched_date.slice(0, 4)
+      if (/^\d{4}$/.test(logYr)) yearLoggedCounts.set(logYr, (yearLoggedCounts.get(logYr) ?? 0) + 1)
+      decadeCounts.set(w.decade, (decadeCounts.get(w.decade) ?? 0) + 1)
+      const dt = new Date(`${w.watched_date}T00:00:00Z`)
+      if (!Number.isNaN(dt.getTime())) weekdayCounts.set(dt.getUTCDay(), (weekdayCounts.get(dt.getUTCDay()) ?? 0) + 1)
+      if (w.rating !== null) starCounts.set(w.rating, (starCounts.get(w.rating) ?? 0) + 1)
+      const tc = titleCounts.get(w.movie_key) ?? { title: w.title, count: 0 }
+      tc.count += w.rewatch ? 2 : 1
+      titleCounts.set(w.movie_key, tc)
+
+      if (w.director !== 'Independent / Uncataloged') {
+        genreCounts.set(w.primary_genre, (genreCounts.get(w.primary_genre) ?? 0) + 1)
+        if (w.country !== 'USA' && w.country !== 'UK' && w.country !== 'International') {
+          intlCountries.set(w.country, (intlCountries.get(w.country) ?? 0) + 1)
+        }
       }
     })
+
     const topGenres = [...genreCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([g, c]) => `${g} (${c})`)
       .join(' · ')
+    const topDecades = [...decadeCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([d, c]) => `${d} (${c})`)
+      .join(' · ')
     const peakMonth = [...monthCounts.entries()].sort((a, b) => b[1] - a[1])[0]
+    const peakLogYear = [...yearLoggedCounts.entries()].sort((a, b) => b[1] - a[1])[0]
+    const topWeekday = [...weekdayCounts.entries()].sort((a, b) => b[1] - a[1])[0]
+    const weekendLogs = (weekdayCounts.get(0) ?? 0) + (weekdayCounts.get(5) ?? 0) + (weekdayCounts.get(6) ?? 0)
+    const weekendPct = userWatches.length ? Math.round((weekendLogs / userWatches.length) * 100) : 0
+    const modeStar = [...starCounts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]
+    const fourPlusCount = ratedWatches.filter((w) => (w.rating ?? 0) >= 4).length
+    const fourPlusPct = ratedWatches.length ? Math.round((fourPlusCount / ratedWatches.length) * 100) : 0
+    const unratedCount = userWatches.length - ratedWatches.length
     const topIntl = [...intlCountries.entries()].sort((a, b) => b[1] - a[1])[0]
-    const fiveStarPct = user.total_watches ? Math.round((user.five_star_count / user.total_watches) * 100) : 0
+    const fiveStarPct = ratedWatches.length ? Math.round((user.five_star_count / ratedWatches.length) * 100) : 0
+
+    const byReleaseYear = [...userWatches].filter((w) => w.year > 1880).sort((a, b) => a.year - b.year)
+    const oldestFilm = byReleaseYear[0]
+    const newestFilm = byReleaseYear[byReleaseYear.length - 1]
+    const classicCount = byReleaseYear.filter((w) => w.year < 2000).length
+    const mostRewatched = [...titleCounts.values()].filter((v) => v.count >= 2).sort((a, b) => b.count - a.count)[0]
+    const userWatchlist = data.movie_night_picks.filter((p) => p.watchlist_users.includes(user.user_id))
 
     const userAlign = crowd?.per_user.find((p) => p.user_id === user.user_id)
+    const matchedCount = userAlign?.matched_count ?? (data.user_stats.length === 1 ? data.solo_imdb?.matched_count ?? 0 : 0)
     const imdbPct = userAlign?.imdb_match_pct ?? data.solo_imdb?.agreement_pct ?? 0
     const lbPct = userAlign?.letterboxd_match_pct ?? data.solo_imdb?.letterboxd_agreement_pct ?? 0
     const leans = userAlign?.leans_toward ?? (lbPct - imdbPct >= 1.5 ? 'Letterboxd' : imdbPct - lbPct >= 1.5 ? 'IMDb' : 'Balanced')
@@ -151,63 +260,128 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
         eyebrow: `${user.avatar} ${user.display_name} · Wrapped`,
         headline: `You are “${user.archetype}”.`,
         statBig: `${user.total_watches} films`,
-        subtext: `${Math.round(user.total_minutes / 60)} hours logged across ${user.countries_count} countries${topIntl ? ` (led internationally by ${topIntl[0]})` : ''}.`,
-        footer: `${user.favorite_decade} · ${user.favorite_genre}`,
+        subtext: `${user.unique_films} unique titles logged across ${decadeCounts.size} decade(s)${byReleaseYear.length ? ` (${oldestFilm.year}–${newestFilm.year})` : ''}${user.countries_count >= 2 && topIntl ? `, spanning ${user.countries_count} countries led internationally by ${topIntl[0]}` : ''}.`,
+        footer: `${user.favorite_decade} · ${user.favorite_genre !== 'Custom Mix' ? user.favorite_genre : `${user.avg_rating}★ avg`}`,
         variant: 'ink',
       },
       {
-        eyebrow: 'Genre & Peak Binge DNA',
-        headline: peakMonth ? `Peak month: ${peakMonth[0]} (${peakMonth[1]} films).` : `Top Genre: ${user.favorite_genre}.`,
-        statBig: topGenres ? topGenres.split(' · ')[0] : user.favorite_genre,
-        subtext: `Your top 3 genres: ${topGenres || user.favorite_genre}.`,
-        footer: `Runtime sweet spot: ${user.runtime_sweet_spot}`,
+        eyebrow: 'Star Curve & Rating DNA',
+        headline: modeStar
+          ? `${modeStar[0]}★ is your signature rating (${modeStar[1]}×).`
+          : `You logged ${user.total_watches} films.`,
+        statBig: ratedWatches.length ? `${fourPlusPct}% at 4★+` : `${user.total_watches} watched`,
+        subtext: ratedWatches.length
+          ? `${fourPlusCount} of your ${ratedWatches.length} rated films earned 4.0★ or higher (avg ${user.avg_rating}★).${unratedCount > 0 ? ` Plus ${unratedCount} unrated diary log(s).` : ''}`
+          : 'Import ratings in Letterboxd to unlock your star distribution curve.',
+        footer: `Personal spread: ±${user.rating_stddev}★`,
         variant: 'cream',
       },
       {
-        eyebrow: 'Team Letterboxd vs. Team IMDb',
+        eyebrow: 'Crown Jewels vs. Toughest Critique',
+        headline: favMovie ? `Peak love: “${favMovie.title}” (${favMovie.year}).` : 'Rating Highlights',
+        statBig: `${user.five_star_count} five-stars`,
+        subtext: `${user.five_star_count} masterpieces (${fiveStarPct}% of rated films).${lowMovie && favMovie && lowMovie.movie_key !== favMovie.movie_key ? ` Toughest score: “${lowMovie.title}” at ${lowMovie.rating}★.` : ''}`,
+        footer: '100% from your uploaded ratings',
+        variant: 'orange',
+      },
+      ...(oldestFilm && newestFilm
+        ? [
+            {
+              eyebrow: 'Cinema Time Machine',
+              headline: `From ${oldestFilm.year} to ${newestFilm.year} (${newestFilm.year - oldestFilm.year} years wide).`,
+              statBig: `${user.favorite_decade} (${decadeCounts.get(user.favorite_decade) ?? 0})`,
+              subtext: `Oldest watch: “${oldestFilm.title}” (${oldestFilm.year}). Latest release: “${newestFilm.title}” (${newestFilm.year}). Top eras: ${topDecades}. ${classicCount > 0 ? `${classicCount} pre-2000 classic(s).` : ''}`,
+              footer: 'Era footprint across all logs',
+              variant: 'ink' as const,
+            },
+          ]
+        : []),
+      {
+        eyebrow: 'Binge Clock & Weekly Habit',
+        headline: peakMonth ? `Peak month: ${peakMonth[0]} (${peakMonth[1]} films).` : 'Watch Schedule',
+        statBig: topWeekday ? `${WEEKDAYS[topWeekday[0]]}s` : `${user.total_watches} logs`,
+        subtext: `${topWeekday ? `${WEEKDAYS[topWeekday[0]]} is your #1 movie day (${topWeekday[1]} logs). ` : ''}${weekendPct}% of your watches happen Fri–Sun.${peakLogYear ? ` Biggest calendar year: ${peakLogYear[0]} (${peakLogYear[1]} films).` : ''}`,
+        footer: `${monthCounts.size} active month(s)`,
+        variant: 'cream',
+      },
+      {
+        eyebrow: 'Comfort & Rewatch Vault',
         headline:
-          userAlign && userAlign.matched_count > 0
-            ? leans === 'Balanced'
-              ? 'You walk the line between IMDb and Letterboxd.'
-              : `Your taste leans Team ${leans}.`
-            : 'Personal Rating Baseline',
-        statBig:
-          userAlign && userAlign.matched_count > 0
-            ? `${lbPct}% LB · ${imdbPct}% IMDb`
-            : `${user.avg_rating}★ avg`,
-        subtext:
-          userAlign && userAlign.matched_count > 0
-            ? `Your avg ${userAlign.avg_user}★ vs. IMDb ${userAlign.avg_imdb}★ and Letterboxd ${userAlign.avg_letterboxd}★ across ${userAlign.matched_count} matched titles.`
-            : `Average rating ${user.avg_rating}★ across ${user.total_watches} logged watches.`,
-        footer: 'Dual Crowd Alignment',
-        variant: 'orange',
-      },
-      {
-        eyebrow: 'Favorite Director',
-        headline: `You rate ${user.secret_darling_director} above the crowd.`,
-        statBig: `+${user.darling_gap}★`,
-        subtext: favMovie ? `Top rated highlight: ${favMovie.title} (${favMovie.rating ?? '—'}★).` : `Loyal director bias detected.`,
-        footer: `Avg rating: ${user.avg_rating}★`,
-        variant: 'ink',
-      },
-      {
-        eyebrow: 'Spiciest Hot Take',
-        headline: hotTake ? `${hotTake.title} (${hotTake.year})` : 'Balanced Taste',
-        statBig: hotTake ? `${hotTake.rating ?? '—'}★ vs ${hotTake.global_rating}★` : `${user.avg_rating}★`,
-        subtext: hotTakeClip
-          ? `“${hotTakeClip}”`
-          : `Average rating: ${user.avg_rating}★ across ${user.unique_films} unique films.`,
-        footer: 'Divergence from global score',
-        variant: 'cream',
-      },
-      {
-        eyebrow: 'Comfort & Masterpieces',
-        headline: `${user.five_star_count} five-star picks (${fiveStarPct}% of logs).`,
+          user.rewatch_count > 0
+            ? `${user.rewatch_count} comfort rewatch(es) on record.`
+            : 'All first-time discoveries so far.',
         statBig: `${user.rewatch_pct}% rewatch`,
-        subtext: `You logged ${user.rewatch_count} rewatches and wrote ${user.review_count} reviews.`,
-        footer: 'Export this poster to share',
+        subtext: `${mostRewatched ? `Return favorite: “${mostRewatched.title}”. ` : ''}You wrote reviews on ${user.review_count} film(s) (${user.total_watches ? Math.round((user.review_count / user.total_watches) * 100) : 0}% of watches).`,
+        footer: 'Diary loyalty check',
         variant: 'orange',
       },
+      ...(topGenres
+        ? [
+            {
+              eyebrow: 'Genre & Runtime Footprint',
+              headline: `Dominant lane: ${topGenres.split(' · ')[0]}.`,
+              statBig: user.runtime_sweet_spot,
+              subtext: `Across matched catalog titles, your top genres are ${topGenres}. Estimated marathon runtime: ~${Math.round(user.total_minutes / 60)} hours.`,
+              footer: 'Genre profile from matched titles',
+              variant: 'ink' as const,
+            },
+          ]
+        : []),
+      ...(user.secret_darling_director !== 'Custom Mix'
+        ? [
+            {
+              eyebrow: 'Favorite Matched Director',
+              headline: `You rate ${user.secret_darling_director} above the crowd.`,
+              statBig: `+${user.darling_gap}★`,
+              subtext: favMovie ? `Your highest highlight: ${favMovie.title} (${favMovie.rating ?? '—'}★).` : 'Strong director affinity across shared catalog watches.',
+              footer: `Avg rating: ${user.avg_rating}★`,
+              variant: 'cream' as const,
+            },
+          ]
+        : []),
+      ...(verifiedHotTake
+        ? [
+            {
+              eyebrow: 'Spiciest Verified Split vs. World',
+              headline: `${verifiedHotTake.title} (${verifiedHotTake.year})`,
+              statBig: `${verifiedHotTake.rating ?? '—'}★ vs ${verifiedHotTake.global_rating}★`,
+              subtext: hotTakeClip
+                ? `“${hotTakeClip}”`
+                : `You differed by ${Math.abs(verifiedHotTake.rating_vs_global ?? 0).toFixed(1)}★ from global scores across catalog-matched ratings.`,
+              footer: 'Verified catalog comparison',
+              variant: 'orange' as const,
+            },
+          ]
+        : []),
+      ...(matchedCount > 0
+        ? [
+            {
+              eyebrow: 'Team Letterboxd vs. Team IMDb',
+              headline:
+                leans === 'Balanced'
+                  ? 'You walk the line between IMDb and Letterboxd.'
+                  : `Your taste leans Team ${leans}.`,
+              statBig: `${lbPct}% LB · ${imdbPct}% IMDb`,
+              subtext: userAlign
+                ? `Your avg ${userAlign.avg_user}★ vs. IMDb ${userAlign.avg_imdb}★ and Letterboxd ${userAlign.avg_letterboxd}★ across ${matchedCount} matched catalog title(s).`
+                : `Measured across ${matchedCount} verified catalog matches.`,
+              footer: 'Only uses matched catalog scores',
+              variant: 'ink' as const,
+            },
+          ]
+        : []),
+      ...(userWatchlist.length > 0
+        ? [
+            {
+              eyebrow: 'Up Next From Your Watchlist',
+              headline: `Queue starter: “${userWatchlist[0].title}” (${userWatchlist[0].year}).`,
+              statBig: `${userWatchlist.length} queued`,
+              subtext: `Top unwatched watchlist picks waiting for movie night: ${userWatchlist.slice(0, 3).map((w) => w.title).join(', ')}.`,
+              footer: 'Open Movie Night Picker to spin the wheel',
+              variant: 'cream' as const,
+            },
+          ]
+        : []),
     ]
 
     return personalSlides
@@ -371,7 +545,9 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
                 borderColor: current.variant === 'ink' ? 'rgba(243,238,227,0.2)' : 'rgba(17,17,17,0.2)',
               }}
             >
-              <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>{current.footer}</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                {safeIdx + 1} / {slides.length} · {current.footer}
+              </span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button
                   className="btn btn-sm"

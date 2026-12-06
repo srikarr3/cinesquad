@@ -964,6 +964,7 @@ export function buildSquadFromBundles(
 
     const rawUserWatches: WatchEntry[] = bundle.watches.map((w) => {
       const dim = resolveMovie(w.t, w.y)
+      const isCatalog = catalogKeySet.has(dim.movie_key)
       return {
         user_id: uid,
         movie_key: dim.movie_key,
@@ -976,13 +977,14 @@ export function buildSquadFromBundles(
         country: dim.country,
         runtime_min: dim.runtime_min,
         global_rating: dim.global_rating,
+        ...(dim.letterboxd_rating !== undefined ? { letterboxd_rating: dim.letterboxd_rating } : {}),
         tagline: dim.tagline,
         accent_hex: dim.accent_hex,
         watched_date: w.d,
         watch_month: w.d.slice(0, 7),
         rating: w.r,
         z_score_rating: null,
-        rating_vs_global: w.r !== null ? Number((w.r - dim.global_rating).toFixed(2)) : null,
+        rating_vs_global: isCatalog && w.r !== null ? Number((w.r - dim.global_rating).toFixed(2)) : null,
         rewatch: !!w.rw,
         tags: '',
         review_text: w.rev ?? '',
@@ -1017,8 +1019,13 @@ export function buildSquadFromBundles(
   const userStats: UserStat[] = userMeta.map((u) => {
     const uw = allWatches.filter((w) => w.user_id === u.user_id)
     const rated = uw.filter((w) => w.rating !== null)
+    const catalogRated = uw.filter((w) => w.rating_vs_global !== null)
     const avg = rated.length ? rated.reduce((s, w) => s + (w.rating ?? 0), 0) / rated.length : 0
-    const harsh = rated.length ? rated.reduce((s, w) => s + (w.rating_vs_global ?? 0), 0) / rated.length : 0
+    const harsh = catalogRated.length
+      ? catalogRated.reduce((s, w) => s + (w.rating_vs_global ?? 0), 0) / catalogRated.length
+      : rated.length
+        ? avg - 3.6
+        : 0
     const std = rated.length
       ? Math.sqrt(rated.reduce((s, w) => s + ((w.rating ?? 0) - avg) ** 2, 0) / rated.length)
       : 0
@@ -1028,18 +1035,34 @@ export function buildSquadFromBundles(
     const decadeCounts = new Map<string, number>()
     const countries = new Set<string>()
     const dirGaps = new Map<string, number[]>()
+    let rtShort = 0
+    let rtSweet = 0
+    let rtEpic = 0
     uw.forEach((w) => {
-      genreCounts.set(w.primary_genre, (genreCounts.get(w.primary_genre) ?? 0) + 1)
       decadeCounts.set(w.decade, (decadeCounts.get(w.decade) ?? 0) + 1)
-      countries.add(w.country)
+      if (!catalogKeySet.has(w.movie_key)) return
+      genreCounts.set(w.primary_genre, (genreCounts.get(w.primary_genre) ?? 0) + 1)
+      if (w.country && w.country !== 'International') countries.add(w.country)
+      if (w.runtime_min < 95) rtShort++
+      else if (w.runtime_min <= 130) rtSweet++
+      else rtEpic++
       if (w.rating_vs_global !== null && w.director !== 'Independent / Uncataloged') {
         const arr = dirGaps.get(w.director) ?? []
         arr.push(w.rating_vs_global)
         dirGaps.set(w.director, arr)
       }
     })
-    const favGenre = [...genreCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Drama'
+    const favGenre = [...genreCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Custom Mix'
     const favDecade = [...decadeCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '2020s'
+    const rtTotal = rtShort + rtSweet + rtEpic
+    const runtimeSweetSpot =
+      rtTotal === 0
+        ? 'Mixed Archive'
+        : rtEpic >= rtSweet && rtEpic >= rtShort
+          ? 'Epics (130m+)'
+          : rtShort > rtSweet && rtShort > rtEpic
+            ? 'Short & Tight (<95m)'
+            : 'Sweet Spot (95-130m)'
     const topDir = [...dirGaps.entries()]
       .filter(([, vals]) => vals.length >= 2)
       .map(([dir, vals]) => ({ dir, gap: vals.reduce((a, b) => a + b, 0) / vals.length }))
@@ -1071,9 +1094,9 @@ export function buildSquadFromBundles(
       review_count: uw.filter((w) => w.review_text.length > 0).length,
       favorite_genre: favGenre,
       favorite_decade: favDecade,
-      runtime_sweet_spot: 'Sweet Spot (105-135m)',
-      secret_darling_director: topDir?.dir ?? 'Cinema Favorite',
-      darling_gap: Number(Math.max(0.1, topDir?.gap ?? harsh + 0.4).toFixed(2)),
+      runtime_sweet_spot: runtimeSweetSpot,
+      secret_darling_director: topDir?.dir ?? 'Custom Mix',
+      darling_gap: topDir ? Number(Math.max(0.05, topDir.gap).toFixed(2)) : 0,
       archetype,
     }
   })
@@ -1234,15 +1257,15 @@ export function buildSquadFromBundles(
     }))
     .sort((a, b) => b.influenced_count - a.influenced_count)
 
-  const spicyDisagreements: SpicyDisagreement[] = []
+  const allOverlaps: SpicyDisagreement[] = []
   watchesByMovie.forEach((list, mk) => {
     const rated = list.filter((w) => w.rating !== null)
     if (rated.length < 2) return
     const ratings = rated.map((w) => w.rating as number)
     const spread = Math.max(...ratings) - Math.min(...ratings)
-    if (spread < 1.5) return
+    if (spread < 0.5) return
     const m = movieMap.get(mk)!
-    spicyDisagreements.push({
+    allOverlaps.push({
       movie_key: mk,
       title: m.title,
       year: m.year,
@@ -1263,30 +1286,69 @@ export function buildSquadFromBundles(
         })),
     })
   })
-  spicyDisagreements.sort((a, b) => b.rating_spread - a.rating_spread)
+  const strongDisagreements = allOverlaps.filter((d) => d.rating_spread >= 1.5)
+  const spicyDisagreements = (strongDisagreements.length > 0 ? strongDisagreements : allOverlaps).sort(
+    (a, b) => b.rating_spread - a.rating_spread,
+  )
 
   const userIds = userStats.map((u) => u.user_id)
+  const userTopGenres = new Map<string, string[]>()
+  const userTopDecade = new Map<string, string>()
+  userStats.forEach((u) => {
+    const uw = allWatches.filter((w) => w.user_id === u.user_id)
+    const gScore = new Map<string, number>()
+    const dScore = new Map<string, number>()
+    uw.forEach((w) => {
+      const weight = w.rating !== null ? Math.max(0.5, w.rating - 2.0) : 1
+      if (catalogKeySet.has(w.movie_key)) {
+        gScore.set(w.primary_genre, (gScore.get(w.primary_genre) ?? 0) + weight)
+      }
+      dScore.set(w.decade, (dScore.get(w.decade) ?? 0) + 1)
+    })
+    userTopGenres.set(
+      u.user_id,
+      [...gScore.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 2)
+        .map(([g]) => g),
+    )
+    userTopDecade.set(u.user_id, [...dScore.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? u.favorite_decade)
+  })
+
   const movieNightPicks: MovieNightPick[] = [...movieMap.values()]
     .filter((m) => {
       const watchedSet = new Set((watchesByMovie.get(m.movie_key) ?? []).map((w) => w.user_id))
-      return userIds.filter((uid) => !watchedSet.has(uid)).length >= 1
+      const unwatchedCount = userIds.filter((uid) => !watchedSet.has(uid)).length
+      const hasWl = (watchlistByMovie.get(m.movie_key)?.length ?? 0) > 0
+      return unwatchedCount >= 1 && (catalogKeySet.has(m.movie_key) || hasWl)
     })
     .map((m) => {
+      const isCatalog = catalogKeySet.has(m.movie_key)
       const watchedSet = new Set((watchesByMovie.get(m.movie_key) ?? []).map((w) => w.user_id))
       const unwatched = userIds.filter((uid) => !watchedSet.has(uid))
       const wlUsers = watchlistByMovie.get(m.movie_key) ?? []
       const perUserFit: Record<string, number> = {}
+      let fitSum = 0
       userIds.forEach((uid) => {
-        perUserFit[uid] = wlUsers.includes(uid) ? 92 : 76
+        let fit = 68
+        if (wlUsers.includes(uid)) fit += 18
+        if (isCatalog && userTopGenres.get(uid)?.includes(m.primary_genre)) fit += 9
+        if (userTopDecade.get(uid) === m.decade) fit += 5
+        if (isCatalog) fit += Math.round((m.global_rating - 3.5) * 8)
+        const clamped = Math.max(58, Math.min(98, fit))
+        perUserFit[uid] = clamped
+        fitSum += clamped
       })
-      const score = Number((72 + wlUsers.length * 9 + m.global_rating * 3).toFixed(1))
+      const avgFit = fitSum / Math.max(userIds.length, 1)
+      const allUnwatchedBonus = unwatched.length === userIds.length ? 8 : 0
+      const score = Number((avgFit + wlUsers.length * 10 + allUnwatchedBonus).toFixed(1))
       return {
         ...m,
         watchlist_users: wlUsers,
         unwatched_users: unwatched,
         per_user_fit: perUserFit,
         compromise_score: score,
-        reason: `${wlUsers.length} watchlist hit(s) · ${unwatched.length}/${userIds.length} unwatched · ${m.global_rating}★`,
+        reason: `${wlUsers.length} watchlist hit(s) · ${unwatched.length}/${userIds.length} unwatched${isCatalog ? ` · ${m.global_rating}★ IMDb` : ' · From watchlist'}`,
       }
     })
     .sort((a, b) => b.compromise_score - a.compromise_score)
@@ -1418,20 +1480,23 @@ export function buildSquadFromBundles(
       guess_rating: sortedWatches
         .filter((w) => w.rating !== null)
         .slice(0, 24)
-        .map((w) => ({
-          id: `gr_${w.user_id}_${w.movie_key}`,
-          user_id: w.user_id,
-          title: w.title,
-          year: w.year,
-          director: w.director,
-          genres: w.genres,
-          runtime_min: w.runtime_min,
-          global_rating: w.global_rating,
-          tagline: w.tagline,
-          accent_hex: w.accent_hex,
-          actual_rating: w.rating!,
-          hint: `${w.primary_genre} · ${w.year} · ${w.runtime_min} min`,
-        })),
+        .map((w) => {
+          const isCatalog = catalogKeySet.has(w.movie_key)
+          return {
+            id: `gr_${w.user_id}_${w.movie_key}`,
+            user_id: w.user_id,
+            title: w.title,
+            year: w.year,
+            director: w.director,
+            genres: w.genres,
+            runtime_min: w.runtime_min,
+            global_rating: isCatalog ? w.global_rating : 0,
+            tagline: isCatalog ? w.tagline : w.review_text || `Logged on ${w.watched_date}`,
+            accent_hex: w.accent_hex,
+            actual_rating: w.rating!,
+            hint: isCatalog ? `${w.primary_genre} · ${w.year} · ${w.runtime_min} min` : `Released ${w.year} · Diary Log`,
+          }
+        }),
       review_roast: sortedWatches
         .filter((w) => w.review_text.length >= 16)
         .slice(0, 24)

@@ -307,8 +307,14 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
                   <span>{u.favorite_genre} · {u.favorite_decade}</span>
                 </div>
                 <div className="stat-row">
-                  <span style={{ color: 'var(--text-muted)' }}>Favorite Dir.</span>
-                  <span style={{ fontWeight: 700 }}>{u.secret_darling_director}</span>
+                  <span style={{ color: 'var(--text-muted)' }}>
+                    {u.secret_darling_director === 'Custom Mix' ? 'Five-Star Picks' : 'Favorite Dir.'}
+                  </span>
+                  <span style={{ fontWeight: 700 }}>
+                    {u.secret_darling_director === 'Custom Mix'
+                      ? `${u.five_star_count} films`
+                      : u.secret_darling_director}
+                  </span>
                 </div>
               </article>
             )
@@ -485,7 +491,11 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
                             {w.rewatch && <span className="badge" style={{ marginLeft: 8 }}>Rewatch</span>}
                             {w.is_batch_log && <span className="badge" style={{ marginLeft: 6 }}>Batch</span>}
                           </div>
-                          <div className="brand-sub">{w.director} · {w.country} · {w.runtime_min}m</div>
+                          <div className="brand-sub">
+                            {w.director === 'Independent / Uncataloged'
+                              ? `Letterboxd export · ${w.decade}`
+                              : `${w.director} · ${w.country} · ${w.runtime_min}m`}
+                          </div>
                         </td>
                         <td className="star-text" style={{ whiteSpace: 'nowrap' }}>
                           {renderStars(w.rating)} {w.rating ? `(${w.rating})` : ''}
