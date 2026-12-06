@@ -303,8 +303,7 @@ export function parseRssXmlToBundle(username: string, xmlText: string): UserSnap
   }
 }
 
-async function deflateToB64Url(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text)
+async function deflateBytesToB64Url(bytes: Uint8Array): Promise<string> {
   if (typeof CompressionStream !== 'undefined') {
     const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))
     const buf = await new Response(stream).arrayBuffer()
@@ -322,7 +321,7 @@ async function deflateToB64Url(text: string): Promise<string> {
   return 'r' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-async function inflateFromB64Url(token: string): Promise<string> {
+async function inflateB64UrlToBytes(token: string): Promise<Uint8Array> {
   const mode = token[0]
   const raw = token.slice(1)
   let b64 = raw.replace(/-/g, '+').replace(/_/g, '/')
@@ -332,61 +331,142 @@ async function inflateFromB64Url(token: string): Promise<string> {
   if (mode === 'z' && typeof DecompressionStream !== 'undefined') {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
     const buf = await new Response(stream).arrayBuffer()
-    return new TextDecoder().decode(buf)
+    return new Uint8Array(buf)
   }
-  return new TextDecoder().decode(bytes)
+  return bytes
 }
 
 const EPOCH_MS = Date.UTC(2020, 0, 1)
-
-function dateToDayOffset(iso: string): number {
-  const ms = Date.parse(iso)
-  if (!Number.isFinite(ms)) return 2192 // ~2026-01-01
-  return Math.round((ms - EPOCH_MS) / 86400000)
-}
+const BIN_EPOCH_MS = Date.UTC(2022, 0, 1)
 
 function dayOffsetToDate(offset: number): string {
   if (!Number.isFinite(offset)) return '2026-01-01'
   return new Date(EPOCH_MS + offset * 86400000).toISOString().slice(0, 10)
 }
 
-function packBundleTuple(bundle: UserSnapshotBundle, idxByKey: Map<string, number>) {
-  // Include up to 140 watches sorted by recency & rating so dates, monthly trends, and trendsetter map stay accurate
-  const selected = [...bundle.watches]
-    .sort((a, b) => b.d.localeCompare(a.d) || (b.r ?? 0) - (a.r ?? 0))
-    .slice(0, 140)
+function dateToBinDay(iso: string): number {
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) return 1461 // 2026-01-01
+  return Math.max(0, Math.min(2047, Math.round((ms - BIN_EPOCH_MS) / 86400000)))
+}
 
-  const matched: [number, number, number, number][] = [] // [catIdx, r2_or_-1, dayOffset, rw_0_or_1]
-  const extra: [string, number, number, number, number][] = [] // [title, year, r2_or_-1, dayOffset, rw]
-  const revs: [string, number, string][] = [] // top 8 short review snippets for Roast/Disagreements
+function binDayToDate(day: number): string {
+  return new Date(BIN_EPOCH_MS + day * 86400000).toISOString().slice(0, 10)
+}
 
-  selected.forEach((w) => {
-    const r2 = w.r !== null ? Math.round(w.r * 2) : -1
-    const day = dateToDayOffset(w.d)
-    const rw = w.rw ? 1 : 0
-    const idx = idxByKey.get(`${normalizeTitle(w.t)}__${w.y}`)
-    if (idx !== undefined) {
-      matched.push([idx, r2, day, rw])
-    } else if (extra.length < 30) {
-      extra.push([w.t.slice(0, 42), w.y, r2, day, rw])
+function encodeBundlesBinary(bundles: UserSnapshotBundle[], idxByKey: Map<string, number>): Uint8Array {
+  const te = new TextEncoder()
+  const chunks: number[] = [3, Math.min(bundles.length, 6)] // [version=3, userCount]
+
+  bundles.slice(0, 6).forEach((bundle) => {
+    const nameBytes = te.encode((bundle.name.trim() || 'Friend').slice(0, 20))
+    chunks.push(nameBytes.length, ...nameBytes)
+
+    const sorted = [...bundle.watches].sort((a, b) => b.d.localeCompare(a.d) || (b.r ?? 0) - (a.r ?? 0))
+    const matched: { idx: number; rCode: number; day: number; rw: number }[] = []
+    const extra: [string, number, number, number][] = []
+
+    for (const w of sorted) {
+      const idx = idxByKey.get(`${normalizeTitle(w.t)}__${w.y}`)
+      const rCode = w.r !== null ? Math.round(w.r * 2) : 0
+      const day = dateToBinDay(w.d)
+      const rw = w.rw ? 1 : 0
+      if (idx !== undefined && idx <= 255) {
+        if (matched.length < 50) matched.push({ idx, rCode, day, rw })
+      } else if (extra.length < 4) {
+        extra.push([w.t.slice(0, 24), w.y, rCode, day])
+      }
     }
-    if (w.rev && revs.length < 8) {
-      revs.push([w.t.slice(0, 42), w.y, w.rev.slice(0, 95)])
-    }
+
+    chunks.push(matched.length)
+    matched.forEach((m) => {
+      const packed = ((m.rCode & 0xf) << 12) | ((m.day & 0x7ff) << 1) | (m.rw & 1)
+      chunks.push(m.idx & 0xff, (packed >> 8) & 0xff, packed & 0xff)
+    })
+
+    const wlIndices: number[] = []
+    bundle.watchlist.forEach((item) => {
+      const idx = idxByKey.get(`${normalizeTitle(item.t)}__${item.y}`)
+      if (idx !== undefined && idx <= 255 && wlIndices.length < 12 && !wlIndices.includes(idx)) {
+        wlIndices.push(idx)
+      }
+    })
+    chunks.push(wlIndices.length, ...wlIndices)
+
+    const extraBytes = matched.length < 15 && extra.length > 0 ? te.encode(JSON.stringify(extra)) : new Uint8Array(0)
+    chunks.push((extraBytes.length >> 8) & 0xff, extraBytes.length & 0xff, ...extraBytes)
   })
 
-  const wlMatched: number[] = []
-  const wlExtra: [string, number][] = []
-  bundle.watchlist.slice(0, 30).forEach((item) => {
-    const idx = idxByKey.get(`${normalizeTitle(item.t)}__${item.y}`)
-    if (idx !== undefined) {
-      wlMatched.push(idx)
-    } else if (wlExtra.length < 10) {
-      wlExtra.push([item.t.slice(0, 42), item.y])
-    }
-  })
+  return new Uint8Array(chunks)
+}
 
-  return [bundle.name.slice(0, 24), matched, extra, wlMatched, wlExtra, revs]
+function decodeBundlesBinary(bytes: Uint8Array, catalogMovies: MovieDim[]): UserSnapshotBundle[] {
+  const td = new TextDecoder()
+  let pos = 0
+  const ver = bytes[pos++]
+  if (ver !== 3) return []
+  const userCount = bytes[pos++]
+  const out: UserSnapshotBundle[] = []
+
+  for (let u = 0; u < userCount; u++) {
+    const nameLen = bytes[pos++]
+    const name = td.decode(bytes.slice(pos, pos + nameLen)) || 'Friend'
+    pos += nameLen
+
+    const matchedCount = bytes[pos++]
+    const watches: CompactWatch[] = []
+    for (let i = 0; i < matchedCount; i++) {
+      const idx = bytes[pos++]
+      const hi = bytes[pos++]
+      const lo = bytes[pos++]
+      const packed = (hi << 8) | lo
+      const rCode = (packed >> 12) & 0xf
+      const day = (packed >> 1) & 0x7ff
+      const rw = (packed & 1) === 1
+      const m = catalogMovies[idx]
+      if (m) {
+        watches.push({
+          t: m.title,
+          y: m.year,
+          d: binDayToDate(day),
+          r: rCode > 0 ? rCode / 2 : null,
+          ...(rw ? { rw: true } : {}),
+        })
+      }
+    }
+
+    const wlCount = bytes[pos++]
+    const watchlist: { t: string; y: number }[] = []
+    for (let i = 0; i < wlCount; i++) {
+      const idx = bytes[pos++]
+      const m = catalogMovies[idx]
+      if (m) watchlist.push({ t: m.title, y: m.year })
+    }
+
+    const extraLen = (bytes[pos++] << 8) | bytes[pos++]
+    if (extraLen > 0) {
+      const extraJson = td.decode(bytes.slice(pos, pos + extraLen))
+      pos += extraLen
+      const extra = JSON.parse(extraJson) as [string, number, number, number][]
+      extra.forEach(([t, y, rCode, day]) => {
+        watches.push({
+          t,
+          y,
+          d: binDayToDate(day),
+          r: rCode > 0 ? rCode / 2 : null,
+        })
+      })
+    }
+
+    out.push({
+      version: 1,
+      name,
+      source: 'share-link',
+      watches,
+      watchlist,
+    })
+  }
+  return out
 }
 
 function unpackBundleTuple(raw: unknown[], catalogMovies: MovieDim[]): UserSnapshotBundle {
@@ -446,7 +526,7 @@ function unpackBundleTuple(raw: unknown[], catalogMovies: MovieDim[]): UserSnaps
   }
 }
 
-/** Encode 1 or multiple friend bundles into a compact compressed #s= URL carrying dates, watchlists, and top reviews. */
+/** Encode 1 or multiple friend bundles into an ultra-short, readable #u=Name~... or #sq=Name1+Name2~... URL. */
 export async function encodeSquadShareLink(
   bundles: UserSnapshotBundle[],
   catalogMovies: MovieDim[] = [],
@@ -454,10 +534,15 @@ export async function encodeSquadShareLink(
   const idxByKey = new Map<string, number>()
   catalogMovies.forEach((m, idx) => idxByKey.set(`${normalizeTitle(m.title)}__${m.year}`, idx))
 
-  const packedUsers = bundles.slice(0, 6).map((b) => packBundleTuple(b, idxByKey))
-  const token = await deflateToB64Url(JSON.stringify({ v: 2, u: packedUsers }))
+  const binary = encodeBundlesBinary(bundles, idxByKey)
+  const token = await deflateBytesToB64Url(binary)
   const baseUrl = window.location.href.split('#')[0].split('?')[0]
-  return `${baseUrl}#s=${token}`
+  const slugNames = bundles
+    .slice(0, 4)
+    .map((b) => encodeURIComponent((b.name.trim() || 'Friend').slice(0, 14)).replace(/%20/g, '+'))
+    .join('+')
+  const prefix = bundles.length === 1 ? `u=${slugNames}` : `sq=${slugNames}`
+  return `${baseUrl}#${prefix}~${token}`
 }
 
 export async function encodeBundleShareLink(
@@ -475,20 +560,42 @@ export interface ShareablePredPayload {
   side: 'YES' | 'NO'
 }
 
-/** Short, human-readable shareable custom prediction URL (#p=Name~50~Y~Question). */
+/** Short, human-readable shareable custom prediction URL (#p=Name:50Y:Question). */
 export function encodeCustomPredLink(pred: ShareablePredPayload): string {
-  const by = encodeURIComponent(pred.by.trim().slice(0, 24) || 'Friend')
+  const by = encodeURIComponent(pred.by.trim().slice(0, 20) || 'Friend').replace(/%20/g, '+')
   const side = pred.side === 'NO' ? 'N' : 'Y'
   const q = encodeURIComponent(pred.q.trim().slice(0, 120)).replace(/%20/g, '+')
   const baseUrl = window.location.href.split('#')[0].split('?')[0]
-  return `${baseUrl}#p=${by}~${pred.stake}~${side}~${q}`
+  return `${baseUrl}#p=${by}:${pred.stake}${side}:${q}`
 }
 
 export function decodeCustomPredFromHash(hash: string): ShareablePredPayload | null {
   const shortMatch = hash.match(/p=([^&#]+)/)
   if (shortMatch) {
     try {
-      const parts = shortMatch[1].split('~')
+      const raw = shortMatch[1]
+      // New readable #p=Name:50Y:Question
+      if (raw.includes(':')) {
+        const parts = raw.split(':')
+        if (parts.length >= 3) {
+          const by = decodeURIComponent(parts[0].replace(/\+/g, ' ')).trim() || 'A friend'
+          const stakeSide = parts[1].match(/^(\d+)([YN])$/i)
+          const stake = stakeSide ? Number.parseInt(stakeSide[1], 10) : 50
+          const side = stakeSide && stakeSide[2].toUpperCase() === 'N' ? 'NO' : 'YES'
+          const q = decodeURIComponent(parts.slice(2).join(':').replace(/\+/g, ' ')).trim()
+          if (q) {
+            return {
+              v: 1,
+              q: q.slice(0, 140),
+              by: by.slice(0, 40),
+              stake: Number.isFinite(stake) && stake >= 10 ? stake : 50,
+              side,
+            }
+          }
+        }
+      }
+      // Backwards-compatible #p=Name~50~Y~Question
+      const parts = raw.split('~')
       if (parts.length >= 4) {
         const by = decodeURIComponent(parts[0].replace(/\+/g, ' ')).trim() || 'A friend'
         const stake = Number.parseInt(parts[1], 10)
@@ -534,10 +641,23 @@ export async function decodeBundlesFromHash(
   hash: string,
   catalogMovies: MovieDim[] = [],
 ): Promise<UserSnapshotBundle[]> {
+  // New readable #u=Name~token or #sq=Name1+Name2~token
+  const readableMatch = hash.match(/(?:u|sq)=[^~&#]+~([A-Za-z0-9\-_]+)/)
+  if (readableMatch) {
+    try {
+      const bytes = await inflateB64UrlToBytes(readableMatch[1])
+      return decodeBundlesBinary(bytes, catalogMovies)
+    } catch {
+      return []
+    }
+  }
+
+  // Previous #s=token format
   const shortMatch = hash.match(/s=([A-Za-z0-9\-_]+)/)
   if (shortMatch) {
     try {
-      const json = await inflateFromB64Url(shortMatch[1])
+      const bytes = await inflateB64UrlToBytes(shortMatch[1])
+      const json = new TextDecoder().decode(bytes)
       const parsed = JSON.parse(json) as unknown
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (parsed as { v?: number }).v === 2) {
         const users = (parsed as { u: unknown[][] }).u || []

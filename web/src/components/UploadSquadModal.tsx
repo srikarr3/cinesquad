@@ -282,7 +282,7 @@ export default function UploadSquadModal({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  title="Copy share link to send to friends"
+                  title="Copy short share link (ratings, dates & watchlist)"
                   onClick={() => void copyShareLink(entry.bundle)}
                 >
                   <Copy size={13} /> Share Link
@@ -290,7 +290,7 @@ export default function UploadSquadModal({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  title="Download compact snapshot (.cinesquad.json)"
+                  title="Download full snapshot (.cinesquad.json, includes reviews)"
                   onClick={() => downloadSnapshot(entry.bundle)}
                 >
                   <Download size={13} />
@@ -351,6 +351,7 @@ export default function UploadSquadModal({
               <button
                 type="button"
                 className="btn btn-sm"
+                title="Copy short squad share link (ratings, dates & watchlist; download snapshots for full reviews)"
                 onClick={async () => {
                   try {
                     const link = await encodeSquadShareLink(staged.map((s) => s.bundle), catalogMovies)

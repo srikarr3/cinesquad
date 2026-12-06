@@ -289,7 +289,7 @@ export default function App() {
               onClick={() => {
                 setActiveData(demoData)
                 setStagedFriends([])
-                if (window.location.hash.includes('share=') || window.location.hash.includes('s=')) {
+                if (/^#?(u|sq|s|share|p|pred)=/i.test(window.location.hash)) {
                   window.history.replaceState(null, '', window.location.pathname)
                 }
                 showToast('Switched back to Demo Squad.')

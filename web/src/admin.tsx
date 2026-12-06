@@ -118,7 +118,7 @@ function AdminApp() {
       decoded.push(...list)
     }
     if (!decoded.length) {
-      showToast('No valid #share=... links found in pasted text.')
+      showToast('No valid share links (#u=, #sq=, or #s=) found in pasted text.')
       return
     }
     const existing = stagedFriends.map((s) => s.bundle)
@@ -224,9 +224,9 @@ function AdminApp() {
       <main>
         {/* Paste Friend Share Links Collector */}
         <div className="card card-ink-border section" style={{ marginBottom: 18 }}>
-          <h3 className="card-title">Paste Collected Friend Share Links (#share=…)</h3>
+          <h3 className="card-title">Paste Friend Share Links (#u= / #sq=)</h3>
           <p className="card-sub">
-            Paste one or more <code>#s=...</code> or <code>#share=...</code> URLs sent by friends (one per line) to merge all of them alongside any ZIPs or browser uploads.
+            Paste one or more <code>#u=...</code> or <code>#sq=...</code> URLs sent by friends (one per line; legacy <code>#s=</code> / <code>#share=</code> also supported) to merge alongside any ZIPs or browser uploads.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <textarea
