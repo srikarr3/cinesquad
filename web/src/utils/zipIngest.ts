@@ -1104,9 +1104,15 @@ export function buildSquadFromBundles(
   let soloImdb: SoloImdbSummary | null = null
   if (userStats.length === 1) {
     const solo = userStats[0]
-    const matchedRated = allWatches.filter(
-      (w) => w.user_id === solo.user_id && w.rating !== null && catalogKeySet.has(w.movie_key),
-    )
+    const seenSolo = new Set<string>()
+    const matchedRated = [...allWatches]
+      .sort((a, b) => b.watched_date.localeCompare(a.watched_date))
+      .filter((w) => {
+        if (w.user_id !== solo.user_id || w.rating === null || !catalogKeySet.has(w.movie_key)) return false
+        if (seenSolo.has(w.movie_key)) return false
+        seenSolo.add(w.movie_key)
+        return true
+      })
     const diffs = matchedRated.map((w) => Math.abs((w.rating ?? 0) - w.global_rating))
     const avgDiff = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : 0.6
     const agreementPct = matchedRated.length
@@ -1189,12 +1195,13 @@ export function buildSquadFromBundles(
   }
 
   const tasteSimilarity: TasteSimilarity[] = []
+  const chronWatches = [...allWatches].sort((a, b) => a.watched_date.localeCompare(b.watched_date))
   for (let i = 0; i < userStats.length; i++) {
     for (let j = i + 1; j < userStats.length; j++) {
       const ua = userStats[i].user_id
       const ub = userStats[j].user_id
-      const mapA = new Map(allWatches.filter((w) => w.user_id === ua && w.z_score_rating !== null).map((w) => [w.movie_key, w]))
-      const mapB = new Map(allWatches.filter((w) => w.user_id === ub && w.z_score_rating !== null).map((w) => [w.movie_key, w]))
+      const mapA = new Map(chronWatches.filter((w) => w.user_id === ua && w.z_score_rating !== null).map((w) => [w.movie_key, w]))
+      const mapB = new Map(chronWatches.filter((w) => w.user_id === ub && w.z_score_rating !== null).map((w) => [w.movie_key, w]))
       const shared = [...mapA.keys()].filter((k) => mapB.has(k))
       if (!shared.length) continue
       const dot = shared.reduce((s, k) => s + (mapA.get(k)!.z_score_rating ?? 0) * (mapB.get(k)!.z_score_rating ?? 0), 0)
@@ -1230,21 +1237,30 @@ export function buildSquadFromBundles(
     watchesByMovie.set(w.movie_key, arr)
   })
 
-  watchesByMovie.forEach((list) => {
+  const pairFilmBestLag = new Map<string, { influencer_id: string; follower_id: string; lag: number; title: string }>()
+  watchesByMovie.forEach((list, mk) => {
     for (const a of list) {
       if (a.is_batch_log) continue
       for (const b of list) {
         if (a.user_id === b.user_id || b.rewatch || b.is_batch_log) continue
         const diff = (new Date(b.watched_date).getTime() - new Date(a.watched_date).getTime()) / 86400000
         if (diff >= 1 && diff <= 21) {
-          const key = `${a.user_id}__${b.user_id}`
-          const cur = edgeAcc.get(key) ?? { influencer_id: a.user_id, follower_id: b.user_id, lags: [], titles: [] }
-          cur.lags.push(diff)
-          if (!cur.titles.includes(a.title)) cur.titles.push(a.title)
-          edgeAcc.set(key, cur)
+          const pk = `${a.user_id}__${b.user_id}__${mk}`
+          const prev = pairFilmBestLag.get(pk)
+          if (!prev || diff < prev.lag) {
+            pairFilmBestLag.set(pk, { influencer_id: a.user_id, follower_id: b.user_id, lag: diff, title: a.title })
+          }
         }
       }
     }
+  })
+
+  pairFilmBestLag.forEach((hit) => {
+    const key = `${hit.influencer_id}__${hit.follower_id}`
+    const cur = edgeAcc.get(key) ?? { influencer_id: hit.influencer_id, follower_id: hit.follower_id, lags: [], titles: [] }
+    cur.lags.push(hit.lag)
+    if (!cur.titles.includes(hit.title)) cur.titles.push(hit.title)
+    edgeAcc.set(key, cur)
   })
 
   const influenceGraph: InfluenceEdge[] = [...edgeAcc.values()]
@@ -1380,11 +1396,20 @@ export function buildSquadFromBundles(
   const squadTitle =
     userStats.length === 1 ? `${userStats[0].display_name} vs. IMDb & Letterboxd` : `${userStats.map((u) => u.display_name).slice(0, 3).join(' · ')} Squad`
 
-  // Compute IMDb vs Letterboxd Crowd Benchmark across ALL users & modes
+  // Compute IMDb vs Letterboxd Crowd Benchmark across ALL users & modes (deduped per user+movie)
+  const latestCatalogWatches = [...allWatches]
+    .sort((a, b) => b.watched_date.localeCompare(a.watched_date))
+    .filter((w) => w.rating !== null && catalogKeySet.has(w.movie_key))
+  const seenUserMovie = new Set<string>()
+  const uniqueCatalogWatches = latestCatalogWatches.filter((w) => {
+    const k = `${w.user_id}__${w.movie_key}`
+    if (seenUserMovie.has(k)) return false
+    seenUserMovie.add(k)
+    return true
+  })
+
   const perUserAlign: UserCrowdAlignment[] = userStats.map((u) => {
-    const uMatched = allWatches.filter(
-      (w) => w.user_id === u.user_id && w.rating !== null && catalogKeySet.has(w.movie_key),
-    )
+    const uMatched = uniqueCatalogWatches.filter((w) => w.user_id === u.user_id)
     if (uMatched.length === 0) {
       return {
         user_id: u.user_id,
@@ -1426,7 +1451,7 @@ export function buildSquadFromBundles(
     }
   })
 
-  const allMatchedRated = allWatches.filter((w) => w.rating !== null && catalogKeySet.has(w.movie_key))
+  const allMatchedRated = uniqueCatalogWatches
   const totalRatedCount = allWatches.filter((w) => w.rating !== null).length
   let crowdBenchmark: CrowdBenchmarkSummary | null = null
   if (allMatchedRated.length > 0) {

@@ -21,10 +21,15 @@ interface Props {
   data: SquadLakehouse
   points: number
   streak: number
+  unlockedPerks: string[]
+  activePerks: string[]
+  justActivatedPerk: string | null
   incomingPred?: ShareablePredPayload | null
   onClearIncomingPred?: () => void
   onResolvePred: (won: boolean, delta: number, message: string) => void
   onAwardPoints: (delta: number, message: string) => void
+  onBuyPerk: (id: string, cost: number, label: string) => void
+  onTogglePerk: (id: string, label: string) => void
 }
 
 interface CustomPred {
@@ -42,10 +47,15 @@ export default function PartyArena({
   data,
   points,
   streak,
+  unlockedPerks,
+  activePerks,
+  justActivatedPerk,
   incomingPred,
   onClearIncomingPred,
   onResolvePred,
   onAwardPoints,
+  onBuyPerk,
+  onTogglePerk,
 }: Props) {
   const [gameMode, setGameMode] = useState<'guess-rating' | 'squad-imdb' | 'review-roast' | 'movie-night' | 'custom-pred'>(
     () => (incomingPred ? 'custom-pred' : 'guess-rating'),
@@ -94,11 +104,12 @@ export default function PartyArena({
     ]
   })
 
-  const [unlockedPerks, setUnlockedPerks] = useState<string[]>([])
+  const [vetoedKeys, setVetoedKeys] = useState<string[]>([])
 
   // Reset squad-dependent game state whenever the active squad/ZIPs change
   useEffect(() => {
     setPresentIds(data.user_stats.map((u) => u.user_id))
+    setVetoedKeys([])
     setGrIndex(0)
     setGrResult(null)
     setSiIndex(0)
@@ -277,21 +288,25 @@ export default function PartyArena({
     )
   }
 
+  const crownActive = activePerks.includes('crown')
+
   const dynamicPicks = useMemo(() => {
     const validPresent = presentIds.filter((uid) => userMap.has(uid))
     const activeIds = validPresent.length > 0 ? validPresent : data.user_stats.map((u) => u.user_id)
     return [...data.movie_night_picks]
+      .filter((p) => !(crownActive && vetoedKeys.includes(p.movie_key)))
       .map((p) => {
         const fits = activeIds.map((uid) => p.per_user_fit[uid] ?? 75)
         const minF = Math.min(...fits)
         const avgF = fits.reduce((a, b) => a + b, 0) / Math.max(fits.length, 1)
         const wlMatches = p.watchlist_users.filter((u) => activeIds.includes(u)).length
-        const score = Number((0.45 * minF + 0.35 * avgF + wlMatches * 5 + p.global_rating * 3).toFixed(1))
+        const catalogBonus = p.director !== 'Independent / Uncataloged' ? p.global_rating * 3 : 11
+        const score = Number((0.45 * minF + 0.35 * avgF + wlMatches * 6 + catalogBonus).toFixed(1))
         return { ...p, activeIds, dynamicScore: score, dynamicAvgFit: Math.round(avgF) }
       })
       .sort((a, b) => b.dynamicScore - a.dynamicScore)
       .slice(0, 4)
-  }, [data.movie_night_picks, data.user_stats, presentIds, userMap])
+  }, [data.movie_night_picks, data.user_stats, presentIds, userMap, crownActive, vetoedKeys])
 
   const spinMovieWheel = () => {
     if (!dynamicPicks.length) return
@@ -341,32 +356,25 @@ export default function PartyArena({
   const resolveCustomPred = (id: string, outcome: 'YES' | 'NO') => {
     const target = customPreds.find((p) => p.id === id)
     if (!target || target.status !== 'open') return
-    if (points <= 0) {
-      onAwardPoints(250, 'Auto-refilled +250 pts so you can settle predictions!')
-    }
-    const safeStake = Math.min(target.stake, Math.max(points, target.stake))
+    const needsRefill = points <= 0
+    const effectivePts = needsRefill ? 250 : points
+    const safeStake = Math.min(target.stake, effectivePts)
     const won = target.side === outcome
-    const delta = won ? Math.round(safeStake * 1.9) : -Math.min(target.stake, points)
+    const rawDelta = won ? Math.round(safeStake * 1.9) : -safeStake
+    const netDelta = needsRefill ? 250 + rawDelta : rawDelta
     setCustomPreds((prev) => prev.map((p) => (p.id === id ? { ...p, status: won ? 'won' : 'lost' } : p)))
+    const prefix = needsRefill ? 'Refilled +250 pts · ' : ''
     recordPred(
       won,
-      delta,
-      won ? `Custom pred hit (${outcome})! +${delta} pts` : `Custom pred missed (${outcome}) (${delta} pts)`,
+      netDelta,
+      won
+        ? `${prefix}Custom pred hit (${outcome})! +${rawDelta} pts`
+        : `${prefix}Custom pred missed (${outcome}) (${rawDelta} pts)`,
     )
   }
 
   const deleteCustomPred = (id: string) => {
     setCustomPreds((prev) => prev.filter((p) => p.id !== id))
-  }
-
-  const buyPerk = (id: string, cost: number, label: string) => {
-    if (unlockedPerks.includes(id)) return
-    if (points < cost) {
-      onAwardPoints(0, `Need ${cost} pts for ${label} — win a pred or grab a free refill!`)
-      return
-    }
-    setUnlockedPerks((prev) => [...prev, id])
-    onAwardPoints(-cost, `Activated ${label} for tonight’s room!`)
   }
 
   const hitRatePct = predsTotal > 0 ? Math.round((predsWon / predsTotal) * 100) : null
@@ -483,10 +491,10 @@ export default function PartyArena({
 
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                         <button className="btn btn-primary" disabled={!!grResult} onClick={() => handleRatingPred('over')}>
-                          ⭐ 4.0★+ ({grOdds.overMult}×)
+                          ⭐ 4.0★+ ({(grOdds.overMult + Math.min(streak, 4) * 0.15).toFixed(2).replace(/0$/, '')}×)
                         </button>
                         <button className="btn btn-ink" disabled={!!grResult} onClick={() => handleRatingPred('under')}>
-                          🍿 Under 4.0★ ({grOdds.underMult}×)
+                          🍿 Under 4.0★ ({(grOdds.underMult + Math.min(streak, 4) * 0.15).toFixed(2).replace(/0$/, '')}×)
                         </button>
                       </div>
 
@@ -563,6 +571,9 @@ export default function PartyArena({
                             {amt} pts
                           </button>
                         ))}
+                        {effectiveSiStake < siStake && (
+                          <span className="brand-sub">(betting {effectiveSiStake} pts)</span>
+                        )}
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                         <button className="btn btn-primary" disabled={!!siResult} onClick={() => handleSquadVsImdb('higher')}>
@@ -698,11 +709,18 @@ export default function PartyArena({
                 <h3 className="card-title" style={{ margin: 0 }}>
                   <Clapperboard size={18} color="var(--accent)" /> Who’s Watching Tonight?
                 </h3>
-                {dynamicPicks.length > 0 && (
-                  <button className="btn btn-sm btn-primary" onClick={spinMovieWheel}>
-                    <Dices size={14} /> Spin Night Wheel
-                  </button>
-                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {crownActive && vetoedKeys.length > 0 && (
+                    <button className="btn btn-sm" onClick={() => setVetoedKeys([])}>
+                      👑 Restore Vetoed ({vetoedKeys.length})
+                    </button>
+                  )}
+                  {dynamicPicks.length > 0 && (
+                    <button className="btn btn-sm btn-primary" onClick={spinMovieWheel}>
+                      <Dices size={14} /> Spin Night Wheel
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="card-sub">
                 Pick who’s in the room to rank the best unwatched films—or spin the wheel to decide fast.
@@ -750,7 +768,23 @@ export default function PartyArena({
                                 : `${p.director} · ${p.genres} · ${p.runtime_min}m`}
                             </div>
                           </div>
-                          <span className="badge badge-accent">{p.dynamicAvgFit}% Fit</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span className="badge badge-accent">{p.dynamicAvgFit}% Fit</span>
+                            {crownActive && (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                title="Crown Veto: remove from tonight's shortlist"
+                                onClick={() => {
+                                  setWheelWinner(null)
+                                  setVetoedKeys((prev) => [...prev, p.movie_key])
+                                  onAwardPoints(0, `👑 Vetoed “${p.title}” from tonight’s shortlist!`)
+                                }}
+                              >
+                                👑 Veto
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 8 }}>{p.reason}</div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
@@ -883,33 +917,42 @@ export default function PartyArena({
         </div>
 
         {/* Cozy Room Perks */}
-        <div className="card card-ink-border">
-          <h3 className="card-title">
-            <Popcorn size={18} color="var(--accent)" /> Room Perks
-          </h3>
+        <div className={`card card-ink-border room-perks-card ${justActivatedPerk ? 'perk-burst' : ''}`}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <h3 className="card-title">
+              <Popcorn size={18} color="var(--accent)" /> Room Perks
+            </h3>
+            {activePerks.length > 0 && (
+              <span className="badge badge-accent">{activePerks.length} Active</span>
+            )}
+          </div>
           <p className="card-sub">
-            Spend points from preds and games on fun badges for tonight.
+            Unlock atmospheric room effects and Crown Veto powers with your Vibe Points.
           </p>
 
           <div style={{ display: 'grid', gap: 10 }}>
             {[
-              { id: 'campfire', icon: '🔥', title: 'Midnight Campfire', cost: 100, desc: 'Lights up the cozy room badge.' },
-              { id: 'rain', icon: '🌧️', title: 'Rainy Theater Mode', cost: 150, desc: 'Sets late-night double-feature vibes.' },
-              { id: 'crown', icon: '👑', title: 'Golden Projector Crown', cost: 250, desc: 'Grants veto power on tonight’s pick.' },
+              { id: 'campfire', icon: '🔥', title: 'Midnight Campfire', cost: 100, desc: 'Ember glow around topbar & room cards.' },
+              { id: 'rain', icon: '🌧️', title: 'Rainy Theater Mode', cost: 150, desc: 'Animated raindrop ambiance across the screen.' },
+              { id: 'crown', icon: '👑', title: 'Golden Projector Crown', cost: 250, desc: 'Golden shimmer + Veto power in Movie Night Picker.' },
             ].map((perk) => {
               const owned = unlockedPerks.includes(perk.id)
+              const active = activePerks.includes(perk.id)
+              const bursting = justActivatedPerk === perk.id
               return (
                 <div
                   key={perk.id}
+                  className={bursting ? 'perk-burst' : undefined}
                   style={{
                     padding: '12px 14px',
                     borderRadius: 12,
-                    background: owned ? 'var(--accent-soft)' : 'var(--bg-recessed)',
-                    border: owned ? '1.5px solid var(--accent)' : '1px solid var(--border-hairline)',
+                    background: active ? 'var(--accent-soft)' : 'var(--bg-recessed)',
+                    border: active ? '1.5px solid var(--accent)' : '1px solid var(--border-hairline)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     gap: 12,
+                    transition: 'all 180ms ease',
                   }}
                 >
                   <div>
@@ -918,17 +961,38 @@ export default function PartyArena({
                     </div>
                     <div className="brand-sub">{perk.desc}</div>
                   </div>
-                  <button
-                    className={`btn btn-sm ${owned ? 'btn-ink' : 'btn-primary'}`}
-                    disabled={owned}
-                    onClick={() => buyPerk(perk.id, perk.cost, perk.title)}
-                  >
-                    {owned ? 'Active ✓' : `${perk.cost} pts`}
-                  </button>
+                  {owned ? (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${active ? 'btn-ink' : ''}`}
+                      onClick={() => onTogglePerk(perk.id, perk.title)}
+                    >
+                      {active ? 'Active ✓' : 'Turn On'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => onBuyPerk(perk.id, perk.cost, perk.title)}
+                    >
+                      {perk.cost} pts
+                    </button>
+                  )}
                 </div>
               )
             })}
           </div>
+
+          {activePerks.length > 0 && (
+            <div className="campfire-glow-bar" role="status">
+              <span>
+                {activePerks.includes('campfire') && '🔥 Ember Glow '}
+                {activePerks.includes('rain') && '🌧️ Rain Ambiance '}
+                {activePerks.includes('crown') && '👑 Crown Veto Ready'}
+              </span>
+              <span className="brand-sub" style={{ fontWeight: 600 }}>Live across the room</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

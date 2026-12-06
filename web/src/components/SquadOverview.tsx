@@ -38,6 +38,11 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
     data.user_stats.reduce((acc, u) => acc + u.total_minutes, 0) / 60,
   )
 
+  const uniqueWatchedCount = useMemo(
+    () => new Set(data.all_watches.map((w) => w.movie_key)).size,
+    [data.all_watches],
+  )
+
   const topTrendsetter = useMemo(() => {
     const counts = new Map<string, number>()
     data.influence_graph.forEach((e) => {
@@ -125,7 +130,7 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
                 <strong>{totalHours}</strong> hrs
               </span>
               <span className="pulse-item">
-                <strong>{data.movies.length}</strong> films
+                <strong>{uniqueWatchedCount}</strong> unique films
               </span>
               <span className="pulse-item">
                 <strong>

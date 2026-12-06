@@ -21,6 +21,8 @@ type Tab = 'squad' | 'wrapped' | 'taste' | 'arena'
 type ThemeMode = 'light' | 'dark' | 'system'
 export const COLLECTED_UPLOADS_KEY = 'cinesquad_collected_uploads_v1'
 const POINTS_KEY = 'cinesquad_vibe_pts_v1'
+const UNLOCKED_PERKS_KEY = 'cinesquad_unlocked_perks_v1'
+const ACTIVE_PERKS_KEY = 'cinesquad_active_perks_v1'
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('squad')
@@ -45,6 +47,32 @@ export default function App() {
   const [stagedFriends, setStagedFriends] = useState<StagedFriend[]>([])
   const [criticsAttached, setCriticsAttached] = useState(false)
   const [incomingPred, setIncomingPred] = useState<ShareablePredPayload | null>(null)
+  const [unlockedPerks, setUnlockedPerks] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(UNLOCKED_PERKS_KEY)
+      return raw ? (JSON.parse(raw) as string[]) : []
+    } catch {
+      return []
+    }
+  })
+  const [activePerks, setActivePerks] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(ACTIVE_PERKS_KEY)
+      return raw ? (JSON.parse(raw) as string[]) : []
+    } catch {
+      return []
+    }
+  })
+  const [justActivatedPerk, setJustActivatedPerk] = useState<string | null>(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(UNLOCKED_PERKS_KEY, JSON.stringify(unlockedPerks))
+      localStorage.setItem(ACTIVE_PERKS_KEY, JSON.stringify(activePerks))
+    } catch {
+      // Ignore quota errors
+    }
+  }, [unlockedPerks, activePerks])
 
   useEffect(() => {
     try {
@@ -168,6 +196,34 @@ export default function App() {
     showToast(message)
   }
 
+  const triggerPerkBurst = (id: string) => {
+    setJustActivatedPerk(id)
+    window.setTimeout(() => {
+      setJustActivatedPerk((prev) => (prev === id ? null : prev))
+    }, 850)
+  }
+
+  const handleBuyPerk = (id: string, cost: number, label: string) => {
+    if (unlockedPerks.includes(id)) return
+    if (points < cost) {
+      showToast(`Need ${cost} pts for ${label} — win a pred or grab a free refill!`)
+      return
+    }
+    setPoints((p) => Math.max(0, p - cost))
+    setUnlockedPerks((prev) => [...prev, id])
+    setActivePerks((prev) => (prev.includes(id) ? prev : [...prev, id]))
+    triggerPerkBurst(id)
+    showToast(`Activated ${label}!`)
+  }
+
+  const handleTogglePerk = (id: string, label: string) => {
+    if (!unlockedPerks.includes(id)) return
+    const turningOn = !activePerks.includes(id)
+    setActivePerks((prev) => (turningOn ? [...prev, id] : prev.filter((p) => p !== id)))
+    if (turningOn) triggerPerkBurst(id)
+    showToast(`${label} ${turningOn ? 'enabled' : 'paused'}.`)
+  }
+
   const handleLaunchBundles = (bundles: UserSnapshotBundle[], includeCritics: boolean) => {
     if (!bundles.length || !demoData) return
     setImporting(true)
@@ -245,8 +301,19 @@ export default function App() {
     )
   }
 
+  const shellClasses = [
+    'app-shell',
+    activePerks.includes('campfire') ? 'has-perk-campfire' : '',
+    activePerks.includes('rain') ? 'has-perk-rain' : '',
+    activePerks.includes('crown') ? 'has-perk-crown' : '',
+    justActivatedPerk ? 'perk-burst' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
-    <div className="app-shell">
+    <div className={shellClasses}>
+      {activePerks.includes('rain') && <div className="rain-overlay" aria-hidden="true" />}
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">C</div>
@@ -315,6 +382,14 @@ export default function App() {
             ✨ {points} pts
           </span>
 
+          {activePerks.length > 0 && (
+            <span className="perk-strip" title="Active Room Perks">
+              {activePerks.includes('campfire') && '🔥'}
+              {activePerks.includes('rain') && '🌧️'}
+              {activePerks.includes('crown') && '👑'}
+            </span>
+          )}
+
           {activeData.meta.mode !== 'demo' && demoData && (
             <button
               className="btn btn-sm"
@@ -362,10 +437,15 @@ export default function App() {
             data={activeData}
             points={points}
             streak={streak}
+            unlockedPerks={unlockedPerks}
+            activePerks={activePerks}
+            justActivatedPerk={justActivatedPerk}
             incomingPred={incomingPred}
             onClearIncomingPred={() => setIncomingPred(null)}
             onResolvePred={handleResolvePred}
             onAwardPoints={handleAwardPoints}
+            onBuyPerk={handleBuyPerk}
+            onTogglePerk={handleTogglePerk}
           />
         )}
       </main>

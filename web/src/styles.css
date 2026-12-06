@@ -790,3 +790,117 @@ th {
     min-height: 360px;
   }
 }
+
+/* ---------------- Room Perks Visual Effects ---------------- */
+@keyframes emberPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(217, 84, 30, 0.38), 0 0 22px rgba(217, 84, 30, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(232, 101, 48, 0.65), 0 0 34px rgba(217, 84, 30, 0.42);
+  }
+}
+
+@keyframes crownGleam {
+  0%, 100% {
+    border-color: #D49B27;
+    box-shadow: 0 6px 0 rgba(180, 128, 18, 0.45);
+  }
+  50% {
+    border-color: #F4C95D;
+    box-shadow: 0 6px 0 rgba(244, 201, 93, 0.72), 0 0 18px rgba(244, 201, 93, 0.35);
+  }
+}
+
+@keyframes perkBurstPop {
+  0% {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 0 rgba(217, 84, 30, 0.75);
+  }
+  55% {
+    transform: scale(1.025);
+    box-shadow: 0 0 0 14px rgba(217, 84, 30, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(217, 84, 30, 0);
+  }
+}
+
+@keyframes rainFall {
+  0% {
+    background-position: 0 0, 18px 24px;
+  }
+  100% {
+    background-position: -32px 140px, -14px 164px;
+  }
+}
+
+.perk-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  border: 1.5px solid var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.perk-burst {
+  animation: perkBurstPop 0.65s ease-out;
+}
+
+.app-shell.has-perk-campfire .topbar,
+.app-shell.has-perk-campfire .room-perks-card {
+  animation: emberPulse 2.8s ease-in-out infinite;
+  border-color: var(--accent);
+}
+
+.app-shell.has-perk-crown .topbar,
+.app-shell.has-perk-crown .spotlight-card {
+  animation: crownGleam 3.2s ease-in-out infinite;
+}
+
+.rain-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  opacity: 0.28;
+  background-image:
+    repeating-linear-gradient(
+      102deg,
+      transparent 0px,
+      transparent 22px,
+      rgba(120, 160, 210, 0.32) 22px,
+      rgba(120, 160, 210, 0.32) 23px
+    ),
+    repeating-linear-gradient(
+      102deg,
+      transparent 0px,
+      transparent 34px,
+      rgba(217, 84, 30, 0.16) 34px,
+      rgba(217, 84, 30, 0.16) 35px
+    );
+  background-size: 48px 140px, 72px 140px;
+  animation: rainFall 1.3s linear infinite;
+}
+
+.campfire-glow-bar {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, rgba(217, 84, 30, 0.2), rgba(244, 201, 93, 0.14), rgba(217, 84, 30, 0.2));
+  border: 1px solid var(--accent-border);
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

@@ -48,6 +48,7 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
       const squadMonths = new Map<string, number>()
       const squadDays = new Map<number, number>()
       const years = data.all_watches.map((w) => w.year).filter((y) => y > 1880)
+      const uniqueSquadTitles = new Set(data.all_watches.map((w) => w.movie_key)).size
       const bySharedMovie = new Map<string, { title: string; year: number; ratings: number[] }>()
       data.all_watches.forEach((w) => {
         squadMonths.set(w.watch_month, (squadMonths.get(w.watch_month) ?? 0) + 1)
@@ -79,7 +80,7 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
           eyebrow: `${data.meta.squad_name} · Wrapped`,
           headline: 'Your squad lived inside the theater.',
           statBig: `${data.all_watches.length} logs`,
-          subtext: `~${totalHours} hours across ${data.movies.length} titles${years.length ? ` (${Math.min(...years)}–${Math.max(...years)})` : ''}${allCountries > 0 ? ` and ${allCountries} verified countries` : ''}.`,
+          subtext: `~${totalHours} hours across ${uniqueSquadTitles} unique films${years.length ? ` (${Math.min(...years)}–${Math.max(...years)})` : ''}${allCountries > 0 ? ` and ${allCountries} verified countries` : ''}.`,
           footer: `${data.user_stats.length} friends`,
           variant: 'ink',
         },
@@ -427,7 +428,12 @@ export default function WrappedDeck({ data, onAwardPoints }: Props) {
     wrapCanvasText(ctx, current.headline, 96, 250, 880, 70)
 
     ctx.fillStyle = accentHex
-    ctx.font = 'bold 108px Inter, sans-serif'
+    let statSize = 104
+    ctx.font = `bold ${statSize}px Inter, sans-serif`
+    while (ctx.measureText(current.statBig).width > 880 && statSize > 52) {
+      statSize -= 8
+      ctx.font = `bold ${statSize}px Inter, sans-serif`
+    }
     ctx.fillText(current.statBig, 96, 560)
 
     ctx.fillStyle = mutedHex
