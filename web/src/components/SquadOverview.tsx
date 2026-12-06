@@ -5,7 +5,9 @@ import ReviewText from './ReviewText'
 
 interface Props {
   data: SquadLakehouse
-  onAwardPoints: (delta: number, message: string) => void
+  kudosRemaining: number
+  kudosLimit: number
+  onSendKudos: () => void
   onOpenGames: () => void
   onOpenUpload: () => void
   onCompareWithCritics?: () => void
@@ -19,7 +21,16 @@ export function renderStars(rating: number | null): string {
   return '★'.repeat(full) + half
 }
 
-export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpenUpload, onCompareWithCritics, onShareSquad }: Props) {
+export default function SquadOverview({
+  data,
+  kudosRemaining,
+  kudosLimit,
+  onSendKudos,
+  onOpenGames,
+  onOpenUpload,
+  onCompareWithCritics,
+  onShareSquad,
+}: Props) {
   const [selectedUser, setSelectedUser] = useState<string>('all')
   const [showAllDiary, setShowAllDiary] = useState(false)
 
@@ -116,9 +127,12 @@ export default function SquadOverview({ data, onAwardPoints, onOpenGames, onOpen
               )}
               <button
                 className="btn btn-ink"
-                onClick={() => onAwardPoints(25, 'Sent popcorn vibes to the squad! +25 pts')}
+                disabled={kudosRemaining <= 0}
+                onClick={onSendKudos}
               >
-                🍿 Send Kudos (+25)
+                {kudosRemaining > 0
+                  ? `🍿 Send Kudos (+25 · ${kudosRemaining}/${kudosLimit})`
+                  : `🍿 Kudos Sent (${kudosLimit}/${kudosLimit})`}
               </button>
             </div>
 

@@ -22,7 +22,8 @@ type ThemeMode = 'light' | 'dark' | 'system'
 export const COLLECTED_UPLOADS_KEY = 'cinesquad_collected_uploads_v1'
 const POINTS_KEY = 'cinesquad_vibe_pts_v1'
 const UNLOCKED_PERKS_KEY = 'cinesquad_unlocked_perks_v1'
-const ACTIVE_PERKS_KEY = 'cinesquad_active_perks_v1'
+const KUDOS_USED_KEY = 'cinesquad_kudos_used_v1'
+const PERK_DURATION_MS = 20_000
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('squad')
@@ -55,24 +56,52 @@ export default function App() {
       return []
     }
   })
-  const [activePerks, setActivePerks] = useState<string[]>(() => {
+  const [perkEndsAt, setPerkEndsAt] = useState<Record<string, number>>({})
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
+  const [justActivatedPerk, setJustActivatedPerk] = useState<string | null>(null)
+  const [kudosUsedMap, setKudosUsedMap] = useState<Record<string, number>>(() => {
     try {
-      const raw = localStorage.getItem(ACTIVE_PERKS_KEY)
-      return raw ? (JSON.parse(raw) as string[]) : []
+      const raw = localStorage.getItem(KUDOS_USED_KEY)
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {}
     } catch {
-      return []
+      return {}
     }
   })
-  const [justActivatedPerk, setJustActivatedPerk] = useState<string | null>(null)
 
   useEffect(() => {
     try {
       localStorage.setItem(UNLOCKED_PERKS_KEY, JSON.stringify(unlockedPerks))
-      localStorage.setItem(ACTIVE_PERKS_KEY, JSON.stringify(activePerks))
     } catch {
       // Ignore quota errors
     }
-  }, [unlockedPerks, activePerks])
+  }, [unlockedPerks])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KUDOS_USED_KEY, JSON.stringify(kudosUsedMap))
+    } catch {
+      // Ignore quota errors
+    }
+  }, [kudosUsedMap])
+
+  const hasLivePerks = Object.values(perkEndsAt).some((ts) => ts > nowMs)
+  useEffect(() => {
+    if (!hasLivePerks) return
+    const id = window.setInterval(() => {
+      const t = Date.now()
+      setNowMs(t)
+      setPerkEndsAt((prev) => {
+        const next: Record<string, number> = {}
+        let changed = false
+        for (const [k, v] of Object.entries(prev)) {
+          if (v > t) next[k] = v
+          else changed = true
+        }
+        return changed ? next : prev
+      })
+    }, 500)
+    return () => window.clearInterval(id)
+  }, [hasLivePerks])
 
   useEffect(() => {
     try {
@@ -209,19 +238,32 @@ export default function App() {
       showToast(`Need ${cost} pts for ${label} — win a pred or grab a free refill!`)
       return
     }
+    const endTs = Date.now() + PERK_DURATION_MS
+    setNowMs(Date.now())
     setPoints((p) => Math.max(0, p - cost))
     setUnlockedPerks((prev) => [...prev, id])
-    setActivePerks((prev) => (prev.includes(id) ? prev : [...prev, id]))
+    setPerkEndsAt((prev) => ({ ...prev, [id]: endTs }))
     triggerPerkBurst(id)
-    showToast(`Activated ${label}!`)
+    showToast(`${label} active full-screen for 20s!`)
   }
 
   const handleTogglePerk = (id: string, label: string) => {
     if (!unlockedPerks.includes(id)) return
-    const turningOn = !activePerks.includes(id)
-    setActivePerks((prev) => (turningOn ? [...prev, id] : prev.filter((p) => p !== id)))
-    if (turningOn) triggerPerkBurst(id)
-    showToast(`${label} ${turningOn ? 'enabled' : 'paused'}.`)
+    const now = Date.now()
+    const isRunning = (perkEndsAt[id] ?? 0) > now
+    setNowMs(now)
+    if (isRunning) {
+      setPerkEndsAt((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
+      showToast(`Stopped ${label}.`)
+    } else {
+      setPerkEndsAt((prev) => ({ ...prev, [id]: now + PERK_DURATION_MS }))
+      triggerPerkBurst(id)
+      showToast(`Replaying ${label} for 20s!`)
+    }
   }
 
   const handleLaunchBundles = (bundles: UserSnapshotBundle[], includeCritics: boolean) => {
@@ -301,11 +343,35 @@ export default function App() {
     )
   }
 
+  const perkRemaining: Record<string, number> = {
+    campfire: Math.max(0, Math.ceil(((perkEndsAt.campfire ?? 0) - nowMs) / 1000)),
+    rain: Math.max(0, Math.ceil(((perkEndsAt.rain ?? 0) - nowMs) / 1000)),
+    crown: Math.max(0, Math.ceil(((perkEndsAt.crown ?? 0) - nowMs) / 1000)),
+  }
+  const activePerks = Object.keys(perkRemaining).filter((k) => perkRemaining[k] > 0)
+
+  const squadKudosKey = `${activeData.user_stats.map((u) => u.user_id).sort().join('|')}:${activeData.user_stats.length}`
+  const kudosLimit = activeData.user_stats.length
+  const kudosUsed = kudosUsedMap[squadKudosKey] ?? 0
+  const kudosRemaining = Math.max(0, kudosLimit - kudosUsed)
+
+  const handleSendKudos = () => {
+    if (kudosRemaining <= 0) return
+    const nextUsed = kudosUsed + 1
+    setKudosUsedMap((prev) => ({ ...prev, [squadKudosKey]: nextUsed }))
+    handleAwardPoints(
+      25,
+      kudosLimit === 1
+        ? 'Sent your 1 solo kudos! +25 pts'
+        : `Sent squad kudos (${nextUsed}/${kudosLimit})! +25 pts`,
+    )
+  }
+
   const shellClasses = [
     'app-shell',
-    activePerks.includes('campfire') ? 'has-perk-campfire' : '',
-    activePerks.includes('rain') ? 'has-perk-rain' : '',
-    activePerks.includes('crown') ? 'has-perk-crown' : '',
+    perkRemaining.campfire > 0 ? 'has-perk-campfire' : '',
+    perkRemaining.rain > 0 ? 'has-perk-rain' : '',
+    perkRemaining.crown > 0 ? 'has-perk-crown' : '',
     justActivatedPerk ? 'perk-burst' : '',
   ]
     .filter(Boolean)
@@ -313,7 +379,9 @@ export default function App() {
 
   return (
     <div className={shellClasses}>
-      {activePerks.includes('rain') && <div className="rain-overlay" aria-hidden="true" />}
+      {perkRemaining.campfire > 0 && <div className="campfire-overlay" aria-hidden="true" />}
+      {perkRemaining.rain > 0 && <div className="rain-overlay" aria-hidden="true" />}
+      {perkRemaining.crown > 0 && <div className="projector-overlay" aria-hidden="true" />}
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">C</div>
@@ -383,10 +451,10 @@ export default function App() {
           </span>
 
           {activePerks.length > 0 && (
-            <span className="perk-strip" title="Active Room Perks">
-              {activePerks.includes('campfire') && '🔥'}
-              {activePerks.includes('rain') && '🌧️'}
-              {activePerks.includes('crown') && '👑'}
+            <span className="perk-strip" title="Timed Room Perks Active">
+              {perkRemaining.campfire > 0 && <span>🔥 {perkRemaining.campfire}s</span>}
+              {perkRemaining.rain > 0 && <span>🌧️ {perkRemaining.rain}s</span>}
+              {perkRemaining.crown > 0 && <span>👑 {perkRemaining.crown}s</span>}
             </span>
           )}
 
@@ -417,7 +485,9 @@ export default function App() {
         {tab === 'squad' && (
           <SquadOverview
             data={activeData}
-            onAwardPoints={handleAwardPoints}
+            kudosRemaining={kudosRemaining}
+            kudosLimit={kudosLimit}
+            onSendKudos={handleSendKudos}
             onOpenGames={() => setTab('arena')}
             onOpenUpload={() => setUploadOpen(true)}
             onCompareWithCritics={stagedFriends.length === 1 && !criticsAttached ? handleCompareWithBuiltInCritics : undefined}
@@ -439,6 +509,7 @@ export default function App() {
             streak={streak}
             unlockedPerks={unlockedPerks}
             activePerks={activePerks}
+            perkRemaining={perkRemaining}
             justActivatedPerk={justActivatedPerk}
             incomingPred={incomingPred}
             onClearIncomingPred={() => setIncomingPred(null)}

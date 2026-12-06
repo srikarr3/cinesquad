@@ -23,6 +23,7 @@ interface Props {
   streak: number
   unlockedPerks: string[]
   activePerks: string[]
+  perkRemaining: Record<string, number>
   justActivatedPerk: string | null
   incomingPred?: ShareablePredPayload | null
   onClearIncomingPred?: () => void
@@ -49,6 +50,7 @@ export default function PartyArena({
   streak,
   unlockedPerks,
   activePerks,
+  perkRemaining,
   justActivatedPerk,
   incomingPred,
   onClearIncomingPred,
@@ -288,7 +290,7 @@ export default function PartyArena({
     )
   }
 
-  const crownActive = activePerks.includes('crown')
+  const crownActive = unlockedPerks.includes('crown')
 
   const dynamicPicks = useMemo(() => {
     const validPresent = presentIds.filter((uid) => userMap.has(uid))
@@ -923,21 +925,22 @@ export default function PartyArena({
               <Popcorn size={18} color="var(--accent)" /> Room Perks
             </h3>
             {activePerks.length > 0 && (
-              <span className="badge badge-accent">{activePerks.length} Active</span>
+              <span className="badge badge-accent">{activePerks.length} Live Now</span>
             )}
           </div>
           <p className="card-sub">
-            Unlock atmospheric room effects and Crown Veto powers with your Vibe Points.
+            Unlock timed 20s full-page cinema atmospheres and permanent Crown Veto power.
           </p>
 
           <div style={{ display: 'grid', gap: 10 }}>
             {[
-              { id: 'campfire', icon: '🔥', title: 'Midnight Campfire', cost: 100, desc: 'Ember glow around topbar & room cards.' },
-              { id: 'rain', icon: '🌧️', title: 'Rainy Theater Mode', cost: 150, desc: 'Animated raindrop ambiance across the screen.' },
-              { id: 'crown', icon: '👑', title: 'Golden Projector Crown', cost: 250, desc: 'Golden shimmer + Veto power in Movie Night Picker.' },
+              { id: 'campfire', icon: '🔥', title: 'Midnight Campfire', cost: 100, desc: '20s full-page warm ember hearth & drifting sparks.' },
+              { id: 'rain', icon: '🌧️', title: 'Rainy Theater Mode', cost: 150, desc: '20s full-page theater dusk & animated rainfall.' },
+              { id: 'crown', icon: '👑', title: 'Golden Projector Crown', cost: 250, desc: '20s golden spotlight sweep + permanent Pick Veto.' },
             ].map((perk) => {
               const owned = unlockedPerks.includes(perk.id)
-              const active = activePerks.includes(perk.id)
+              const secs = perkRemaining[perk.id] ?? 0
+              const active = secs > 0
               const bursting = justActivatedPerk === perk.id
               return (
                 <div
@@ -967,7 +970,7 @@ export default function PartyArena({
                       className={`btn btn-sm ${active ? 'btn-ink' : ''}`}
                       onClick={() => onTogglePerk(perk.id, perk.title)}
                     >
-                      {active ? 'Active ✓' : 'Turn On'}
+                      {active ? `${secs}s · Stop` : 'Replay 20s'}
                     </button>
                   ) : (
                     <button
@@ -986,11 +989,11 @@ export default function PartyArena({
           {activePerks.length > 0 && (
             <div className="campfire-glow-bar" role="status">
               <span>
-                {activePerks.includes('campfire') && '🔥 Ember Glow '}
-                {activePerks.includes('rain') && '🌧️ Rain Ambiance '}
-                {activePerks.includes('crown') && '👑 Crown Veto Ready'}
+                {perkRemaining.campfire > 0 && `🔥 Campfire (${perkRemaining.campfire}s) `}
+                {perkRemaining.rain > 0 && `🌧️ Rain (${perkRemaining.rain}s) `}
+                {perkRemaining.crown > 0 && `👑 Crown (${perkRemaining.crown}s)`}
               </span>
-              <span className="brand-sub" style={{ fontWeight: 600 }}>Live across the room</span>
+              <span className="brand-sub" style={{ fontWeight: 600 }}>Full-page show active</span>
             </div>
           )}
         </div>
